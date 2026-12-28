@@ -184,7 +184,7 @@ $notes = @'
 - 💻 **Windows:** `ApkForgeSetup.exe` (умный установщик без прав админа с проверкой `SHA-256` и защитой личных файлов) и автономный `ApkForge.exe`
 - 📱 **Android:** `ApkForge.apk` — полноценная мобильная студия для сборки, обновления версий и установки APK прямо на телефоне
 - 🔐 **Постоянные ключи RSA-2048 (v1 + v2):** каждый проект сохраняет свой ключ подписи и `Package ID` — при поднятии версии (`+0.1` / `+1.0`) новый APK обновляет приложение на телефоне без потери данных
-- ✨ **Новое в v__VER__:** блок «Что сейчас собирается в APK» с быстрым выбором HTML/папки, живой Chromium-предпросмотр (Edge WebView2) на Windows, исправлен запуск `ApkForge.apk` на Android (POSIX-пути ассетов, API 24+, иконки `-v4`, права установки), починены все кнопки удаления, добавлены тихие звуки интерфейса и окно согласия Opt-In при первом запуске
+- ✨ **Новое в v__VER__:** исправлена ошибка инициализации JS в `ApkForge.apk` на Android (все кнопки, модалки удаления, окно Opt-In, звуки и сборка работают стабильно), добавлен автоматический runtime JS smoke-тест в сборку и перехватчик `window.onerror`
 
 ---
 
@@ -197,7 +197,7 @@ $notes = @'
 - 💻 **Windows:** `ApkForgeSetup.exe` (smart zero-UAC installer with `SHA-256` verification & user file protection) and standalone `ApkForge.exe`
 - 📱 **Android:** `ApkForge.apk` — full mobile studio to edit, bump versions, compile, and install APKs directly on Android phones
 - 🔐 **Persistent RSA-2048 Signing (v1 + v2):** each project preserves its signing key and `Package ID` so rebuilt higher-version APKs install smoothly over previous versions without losing app data
-- ✨ **What's new in v__VER__:** "Selected Project for APK Conversion" flow with one-click HTML/folder pickers, live Edge WebView2 Chromium preview on Windows, fixed Android `ApkForge.apk` launch (POSIX asset paths, API 24+, `-v4` icons, install permissions), fixed Delete flows on PC & Android, quiet procedural UI sounds, and first-launch Opt-In consent dialog
+- ✨ **What's new in v__VER__:** fixed Android `ApkForge.apk` JS initialization crash (all buttons, custom delete modals, Opt-In dialog, quiet sounds, and APK building work reliably), added automated runtime JS DOM smoke-test to the build pipeline, and added `window.onerror` diagnostics
 '@.Replace('__VER__', $Version).Replace('__REPO__', $RepoName).Replace('__OWNER__', $owner)
 
 try {

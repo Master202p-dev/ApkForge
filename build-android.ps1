@@ -224,6 +224,44 @@ if ($RuntimeOnly) {
 # 3. Build ApkForge.apk (Android mobile app embedding template-runtime.apk)
 $studioDir = Join-Path $root "android\studio"
 if (Test-Path (Join-Path $studioDir "AndroidManifest.xml")) {
+    # Runtime JS execution smoke-test on studio/index.html (catches TDZ ReferenceError & missing DOM IDs before packaging!)
+    if (Get-Command node -ErrorAction SilentlyContinue) {
+        $studioHtmlPath = (Join-Path $studioDir "assets\studio\index.html") -replace '\\', '/'
+        $smokeJs = @'
+const fs = require('fs'), vm = require('vm');
+const html = fs.readFileSync(process.argv[1], 'utf8');
+const ids = new Set([...html.matchAll(/\bid\s*=\s*"([^"]+)"/g)].map(m => m[1]));
+const code = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).join('\n');
+for (const m of code.matchAll(/\$\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  if (!ids.has(m[1])) throw new Error('Missing DOM id in studio/index.html: ' + m[1]);
+}
+const mk = (id, ds) => ({ id: id||'', textContent:'', innerHTML:'', value:'', src:'', checked:false, disabled:false, style:{}, dataset:ds||{}, className:'',
+  classList:{ add(){}, remove(){}, toggle(){}, contains(){ return false; } }, setAttribute(){}, getAttribute(){ return null; },
+  appendChild(c){ return c; }, querySelector(){ return mk(); }, querySelectorAll(){ return []; }, addEventListener(){}, focus(){}, onclick:null, onchange:null });
+const map = {}; for (const id of ids) map[id] = mk(id);
+const doc = { documentElement: mk('html'), getElementById(id){ if(!map[id]) throw new Error('Missing id: '+id); return map[id]; }, createElement(){ return mk(); }, querySelectorAll(){ return []; } };
+const ns = new Proxy({}, { get: (_, p) => {
+  if (p === 'getAppInfo') return () => '{"version":"1.2","settings":{"lang":"ru","theme":"dark","soundEnabled":true,"telemetryEnabled":false,"telemetryPromptShown":false}}';
+  if (p === 'listProjects') return () => '[{"id":"p1","appName":"A","packageId":"com.a.b","versionName":"1.0","versionCode":1,"mode":"local","builds":[]}]';
+  if (p === 'listWwwFiles') return () => '[{"path":"index.html","size":10}]';
+  if (p === 'readWwwFile') return () => '<html/>';
+  return () => '{"ok":true}';
+}});
+const sb = { document:doc, window:{}, NativeStudio:ns, console, Date, Math, JSON, String, Number, Array, Object, Boolean, RegExp, Error, setTimeout(){ return 1; }, clearTimeout(){} };
+sb.window = sb;
+vm.runInNewContext(code, sb, { filename: 'studio/index.html' });
+'@
+        $smokeTmp = [System.IO.Path]::GetTempFileName()
+        try {
+            [System.IO.File]::WriteAllText($smokeTmp, $smokeJs, (New-Object System.Text.UTF8Encoding($false)))
+            & node $smokeTmp $studioHtmlPath
+            if ($LASTEXITCODE -ne 0) { throw "studio/index.html runtime JS smoke test FAILED!" }
+            Write-Host "  -> Verified studio/index.html JS runtime execution (0 TDZ/DOM errors)." -ForegroundColor DarkGray
+        } finally {
+            Remove-Item $smokeTmp -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     Write-Host "[Android 3/4] Compiling ApkForge.apk v$Version (code $VersionCode)..." -ForegroundColor Cyan
     # Stage studio assets + copy template-runtime.apk & version.json into staged assets
     $stagedAssets = Join-Path $androidBuildDir "studio-assets"

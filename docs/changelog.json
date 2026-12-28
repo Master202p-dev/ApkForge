@@ -1,8 +1,34 @@
 [
   {
-    "version": "1.1",
+    "version": "1.2",
     "date": "2026-12-28",
     "latest": true,
+    "title": "Исправление запуска интерфейса на Android и встроенный runtime JS-тест",
+    "title_en": "Android UI startup hotfix & automated WebView runtime smoke-test",
+    "summary": "Срочное исправление для Android (ApkForge.apk): устранён сбой инициализации JS, из-за которого в v1.1 экран открывался пустым и кнопки не нажимались. Все новые функции v1.1 — выбор HTML/ZIP в APK, встроенные модалки удаления, окно Opt-In, подробные логи и звуки — теперь стабильно работают на телефоне.",
+    "summary_en": "Hotfix release for Android (ApkForge.apk): resolved the JS initialization order crash that left v1.1 empty and unresponsive on phones. All v1.1 features — project selector, custom delete modals, Opt-In dialog, detailed action logs, and quiet UI sounds — now work smoothly on Android.",
+    "highlights": [
+      {
+        "type": "fix",
+        "text": "Исправлена ошибка инициализации JS в Android-студии (объявление хелперов $, t, toast перенесено в начало скрипта) — приложение на телефоне запускается мгновенно и все кнопки работают корректно",
+        "text_en": "Fixed JS initialization order in Android Studio UI (moved $, t, toast helpers to top of script) — Android app boots immediately with all buttons responsive"
+      },
+      {
+        "type": "perf",
+        "text": "В сборочный скрипт build-android.ps1 встроен автоматический runtime JS smoke-тест с проверкой всех 99 DOM ID перед упаковкой каждого APK",
+        "text_en": "Added automated runtime JS DOM smoke-test to build-android.ps1 verifying all 99 DOM IDs and script boot before packaging any APK"
+      },
+      {
+        "type": "new",
+        "text": "Добавлен перехватчик window.onerror в мобильной студии с записью в анонимный журнал диагностики и уведомлением",
+        "text_en": "Added window.onerror safeguard in mobile studio UI with diagnostic action logging and toast feedback"
+      }
+    ]
+  },
+  {
+    "version": "1.1",
+    "date": "2026-12-28",
+    "latest": false,
     "title": "Живой Chromium-предпросмотр, выбор проекта в APK, тихие звуки и фикс Android",
     "title_en": "Live Chromium preview, APK project selector, quiet UI sounds & Android fixes",
     "summary": "Крупное обновление удобства и стабильности на обеих платформах: полноценный предпросмотр на базе Edge WebView2 в Windows, исправление запуска ApkForge.apk на Android, явный выбор HTML/папки для конвертации в APK, обновлённая стеклянная графика с тихими звуками, рабочие кнопки удаления и честный Opt-In при первом запуске.",

@@ -574,6 +574,21 @@ const I18N = {
 
 let state = { lang: 'ru', theme: 'dark', soundEnabled: true, telemetryEnabled: false, telemetryPromptShown: false, activeTab: 'projects', version: '1.0', projects: [], current: null, files: [], activeFile: 'index.html', busy: false };
 
+const $ = id => document.getElementById(id);
+function t(k){ return (I18N[state.lang] || I18N.ru)[k] || k; }
+function toast(msg){ const el=$('toast'); if(!el) return; el.textContent=msg; el.classList.add('show'); clearTimeout(el._tm); el._tm=setTimeout(()=>el.classList.remove('show'), 2200); }
+function fmtSize(b){ if(b<1024) return b+' B'; if(b<1048576) return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(2)+' MB'; }
+
+window.onerror = function(msg, src, line){
+  try {
+    if (window.NativeStudio && NativeStudio.recordAction) {
+      NativeStudio.recordAction('js_error', false, 0, 'L' + line + ': ' + String(msg || '').slice(0, 50));
+    }
+    toast('JS Error L' + line);
+  } catch (e) {}
+  return false;
+};
+
 function persistSettings(){
   NativeStudio.saveSettings(JSON.stringify({
     lang: state.lang,
@@ -672,11 +687,6 @@ function playSfx(kind, force){
     else if (kind === 'err') { tone(230, 0, 0.08, 0.055); tone(185, 0.07, 0.10, 0.055); }
   } catch (e) {}
 }
-
-const $ = id => document.getElementById(id);
-function t(k){ return (I18N[state.lang] || I18N.ru)[k] || k; }
-function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(el._tm); el._tm=setTimeout(()=>el.classList.remove('show'), 2200); }
-function fmtSize(b){ if(b<1024) return b+' B'; if(b<1048576) return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(2)+' MB'; }
 
 function applyLangAndTheme(){
   document.documentElement.setAttribute('data-theme', state.theme);

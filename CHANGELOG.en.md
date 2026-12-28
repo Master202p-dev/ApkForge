@@ -2,6 +2,15 @@
 
 Versioning strictly follows `X.Y` from the single root `VERSION` file (`1.0 → 1.1 … 1.9 → 2.0`).
 
+## v1.2 — 2026-12-28
+
+### Fixed
+- **Android (`ApkForge.apk`):** fixed a critical JS initialization ordering bug (`ReferenceError` accessing `$` before declaration) that caused `v1.1` on Android to render empty with unresponsive buttons.
+- Added a `window.onerror` diagnostic safeguard inside the Android mobile studio UI.
+
+### Improved
+- Embedded an automated Node.js runtime DOM smoke-test directly inside `build-android.ps1` (`vm.runInNewContext` validating all DOM IDs and script execution in `studio/index.html`) to catch runtime initialization errors before packaging any APK.
+
 ## v1.1 — 2026-12-28
 
 ### New

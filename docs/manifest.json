@@ -1,33 +1,31 @@
 {
     "app":  "ApkForge",
-    "version":  "1.1",
+    "version":  "1.2",
     "released":  "2026-12-28",
     "siteUrl":  "https://Master202p-dev.github.io/ApkForge/",
     "repoUrl":  "https://github.com/Master202p-dev/ApkForge",
-    "installerUrl":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.1/ApkForgeSetup.exe",
-    "installerSize":  579584,
-    "installerSha256":  "a498054e71b4a47cd2db311deb2f1a3aec5da9da2f257a1026f9e61e41d42ee6",
-    "androidApkUrl":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.1/ApkForge.apk",
+    "installerUrl":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.2/ApkForgeSetup.exe",
+    "installerSize":  579072,
+    "installerSha256":  "58680be5384090855293930ed3aa72456f65b5422f4dd67f440846b05b7fbb2f",
+    "androidApkUrl":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.2/ApkForge.apk",
     "androidApkSize":  164861,
-    "androidApkSha256":  "5f52f09563c93c33a62e7432dc14d0bdac0f3d1875cf506547432f62298e2ae6",
+    "androidApkSha256":  "c6a4a4cb9311898b29523776a4fc440240b2cb0584547794e123fcbcf5fe847b",
     "notes":  [
-                  "Блок «Что сейчас собирается в APK» с выбором проекта и быстрыми кнопками «Выбрать HTML-файл → в APK» и «Выбрать папку сайта → в APK»",
-                  "Полноценный живой Chromium-предпросмотр (Edge WebView2) на Windows и полноэкранный предпросмотр на Android",
-                  "Исправлены запуск ApkForge.apk на Android (Not Found, Android 7.0+ API 24+, иконки -v4, права установки) и все кнопки удаления проектов и файлов",
-                  "Обновлённая графика и анимации (GlassComboBox, SVG-иконки, 5 этапов сборки), мягкие тихие звуки, окно Opt-In при первом запуске и команда /sendlogs"
+                  "Исправлена ошибка инициализации JS в Android-приложении ApkForge.apk — интерфейс и все кнопки на телефоне запускаются и работают стабильно",
+                  "В build-android.ps1 добавлен автоматический runtime JS smoke-тест всех DOM-элементов перед упаковкой APK",
+                  "Включает все улучшения v1.1: блок «Что сейчас собирается в APK», Chromium WebView2 предпросмотр на Windows, рабочие кнопки удаления, тихие звуки и Opt-In при первом запуске"
               ],
     "notes_en":  [
-                     "Selected Project for APK Conversion panel with custom GlassComboBox selector and one-click Pick HTML File / Pick Site Folder buttons",
-                     "Rebuilt live Chromium preview (Edge WebView2) on Windows with window.ApkForge bridge plus fullscreen native preview on Android",
-                     "Fixed ApkForge.apk launch on Android (Not Found, Android 7.0+ API 24+, -v4 icons, install permission) and all project/file Delete buttons",
-                     "Upgraded glass visuals \u0026 animations, whisper-quiet UI sounds, first-launch Opt-In consent dialog, and detailed anonymous action logs (/sendlogs)"
+                     "Fixed Android ApkForge.apk JS initialization crash — mobile UI and all buttons launch and respond cleanly",
+                     "Added automated runtime JS DOM smoke-test to build-android.ps1 before packaging any APK",
+                     "Includes all v1.1 upgrades: APK project selector, Edge WebView2 Chromium preview on Windows, fixed Delete dialogs, quiet UI sounds, and first-launch Opt-In diagnostics"
                  ],
     "files":  [
                   {
                       "name":  "ApkForge.exe",
-                      "sha256":  "53cfa2a33657526bead7b57e02c570c868bd21f84aed14f94f318304a1cafa22",
+                      "sha256":  "b55034917d92020975822e0a44a6a2edbaf70e4f111077acd34f0f0946ea2bdc",
                       "size":  415744,
-                      "url":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.1/ApkForge.exe",
+                      "url":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.2/ApkForge.exe",
                       "required":  true
                   }
               ],

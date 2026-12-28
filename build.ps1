@@ -133,16 +133,14 @@ $manifestObj = [ordered]@{
     androidApkSize = $apkSize
     androidApkSha256 = $apkSha
     notes = @(
-        "Блок «Что сейчас собирается в APK» с выбором проекта и быстрыми кнопками «Выбрать HTML-файл → в APK» и «Выбрать папку сайта → в APK»",
-        "Полноценный живой Chromium-предпросмотр (Edge WebView2) на Windows и полноэкранный предпросмотр на Android",
-        "Исправлены запуск ApkForge.apk на Android (Not Found, Android 7.0+ API 24+, иконки -v4, права установки) и все кнопки удаления проектов и файлов",
-        "Обновлённая графика и анимации (GlassComboBox, SVG-иконки, 5 этапов сборки), мягкие тихие звуки, окно Opt-In при первом запуске и команда /sendlogs"
+        "Исправлена ошибка инициализации JS в Android-приложении ApkForge.apk — интерфейс и все кнопки на телефоне запускаются и работают стабильно",
+        "В build-android.ps1 добавлен автоматический runtime JS smoke-тест всех DOM-элементов перед упаковкой APK",
+        "Включает все улучшения v1.1: блок «Что сейчас собирается в APK», Chromium WebView2 предпросмотр на Windows, рабочие кнопки удаления, тихие звуки и Opt-In при первом запуске"
     )
     notes_en = @(
-        "Selected Project for APK Conversion panel with custom GlassComboBox selector and one-click Pick HTML File / Pick Site Folder buttons",
-        "Rebuilt live Chromium preview (Edge WebView2) on Windows with window.ApkForge bridge plus fullscreen native preview on Android",
-        "Fixed ApkForge.apk launch on Android (Not Found, Android 7.0+ API 24+, -v4 icons, install permission) and all project/file Delete buttons",
-        "Upgraded glass visuals & animations, whisper-quiet UI sounds, first-launch Opt-In consent dialog, and detailed anonymous action logs (/sendlogs)"
+        "Fixed Android ApkForge.apk JS initialization crash — mobile UI and all buttons launch and respond cleanly",
+        "Added automated runtime JS DOM smoke-test to build-android.ps1 before packaging any APK",
+        "Includes all v1.1 upgrades: APK project selector, Edge WebView2 Chromium preview on Windows, fixed Delete dialogs, quiet UI sounds, and first-launch Opt-In diagnostics"
     )
     files = @(
         [ordered]@{
