@@ -1,0 +1,47 @@
+{
+    "app":  "ApkForge",
+    "version":  "1.0",
+    "released":  "2026-12-28",
+    "siteUrl":  "https://Master202p-dev.github.io/ApkForge/",
+    "repoUrl":  "https://github.com/Master202p-dev/ApkForge",
+    "installerUrl":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForgeSetup.exe",
+    "installerSize":  514560,
+    "installerSha256":  "eb89c9b749f90fc8fecc110322233a67744fda257e3b3bec66ab381f874490dd",
+    "androidApkUrl":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.apk",
+    "androidApkSize":  156669,
+    "androidApkSha256":  "8c6d2e78a6710e26831f4ff2e658f7b8d3f9facafadf14a52f9509578e59768c",
+    "notes":  [
+                  "Безлимитный офлайн-конструктор HTML в APK под Windows (.exe) и Android (.apk): неограниченное число проектов и сборок без облака и ограничений",
+                  "Сохранение проектов с постоянным ключом подписи RSA-2048 (v1 + v2): смена версии (+0.1 / +1.0, автоинкремент Version Code) и пересборка устанавливают обновление поверх старого приложения без потери данных",
+                  "Студия иконки (загрузка PNG/JPG или генератор с градиентом), многофайловые веб-проекты (HTML/CSS/JS/папки/ZIP), режим URL с офлайн-заглушкой, разрешения AndroidManifest и живой мобильный предпросмотр",
+                  "Кроссплатформенный перенос проектов (.apkforge.zip) с сохранением ключа между Windows и Android, GPU-воронка Funnel Warp, перетаскивание 1:1 и умный установщик с SHA-256"
+              ],
+    "notes_en":  [
+                     "Unlimited offline HTML-to-APK builder for Windows (.exe) and Android (.apk): zero project or build limits, 100% local compilation",
+                     "Persistent saved projects with dedicated RSA-2048 signing keys (v1 + v2): bump version (+0.1 / +1.0 with Version Code increment) and rebuild seamless in-place Android updates without losing app data",
+                     "Built-in Icon Studio (PNG/JPG upload or custom gradient badge generator), multi-file web projects (HTML/CSS/JS/folders/ZIP), URL wrapper with offline fallback, binary AndroidManifest permissions, and live mobile preview",
+                     "Portable cross-platform project archives (.apkforge.zip) preserving signing keys between Windows and Android, GPU Funnel Warp window transitions, 1:1 DragMove, and SHA-256 verified installer"
+                 ],
+    "files":  [
+                  {
+                      "name":  "ApkForge.exe",
+                      "sha256":  "b3eb6901c868e3842e0ddccef3cb66f194244434bb5d2177d90b3c47855ad489",
+                      "size":  351744,
+                      "url":  "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.exe",
+                      "required":  true
+                  }
+              ],
+    "obsoleteFiles":  [
+                          "ApkForge.exe.old",
+                          "ApkForge.pdb",
+                          "ApkForge_old.exe",
+                          "update.tmp",
+                          "ApkForge.tmp"
+                      ],
+    "obsoletePatterns":  [
+                             "ApkForge_*.exe",
+                             "*.apkforge.tmp",
+                             "*.apkforge.part",
+                             "*.apkforge.bak"
+                         ]
+}

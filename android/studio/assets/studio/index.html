@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>ApkForge</title>
+<style>
+:root {
+  --accent: #10B981;
+  --accent-hi: #34D399;
+  --accent-ink: #042216;
+  --ok: #34D399;
+  --warn: #FBBF24;
+  --err: #F87171;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root[data-theme="dark"] {
+  --bg: #0B1110;
+  --surface: #121B19;
+  --surface2: #172320;
+  --border: rgba(255,255,255,0.10);
+  --border-top: rgba(255,255,255,0.22);
+  --text: #F2F7F5;
+  --muted: #9CB3AB;
+  --dim: #6C847C;
+  --code-bg: #0A0F0E;
+  --nav-bg: rgba(11,17,16,0.92);
+}
+:root[data-theme="light"] {
+  --bg: #F2F6F4;
+  --surface: #FFFFFF;
+  --surface2: #E8F0EC;
+  --border: rgba(17,26,23,0.10);
+  --border-top: rgba(255,255,255,0.95);
+  --text: #111A17;
+  --muted: #475E56;
+  --dim: #6B827A;
+  --code-bg: #F6FAF8;
+  --nav-bg: rgba(242,246,244,0.94);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, Roboto, "Segoe UI", sans-serif; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Top Bar (no RU|EN switcher here — language lives strictly in Settings!) */
+.topbar {
+  height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--nav-bg);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+.brand-dot { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg,#34D399,#059669); display: grid; place-items: center; color: #042216; font-weight: 900; font-size: 13px; }
+.active-pill { font-size: 12px; color: var(--muted); padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); max-width: 175px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Scrollable Workspace */
+.main { flex: 1; overflow-y: auto; padding: 14px 14px 86px; }
+.view { display: none; }
+.view.active { display: block; animation: fadeIn 180ms var(--ease); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Cards & Buttons (5-phase tactile response) */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-top-color: var(--border-top);
+  border-radius: 16px; padding: 14px; margin-bottom: 12px;
+}
+.card-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  border: 1px solid var(--border); border-top-color: var(--border-top);
+  background: var(--surface2); color: var(--text); cursor: pointer;
+  transition: transform 280ms var(--spring), background-color 150ms var(--ease), opacity 150ms ease;
+}
+.btn:active { transform: scale(0.955); transition-duration: 75ms; }
+.btn.primary { background: linear-gradient(180deg,#20C990,#10B981); color: var(--accent-ink); border-color: rgba(52,211,153,0.45); font-weight: 700; }
+.btn.danger { background: rgba(248,113,113,0.14); color: var(--err); border-color: rgba(248,113,113,0.3); }
+.btn.sm { min-height: 34px; padding: 0 11px; font-size: 12.5px; border-radius: 10px; }
+.btn.full { width: 100%; }
+.btn:disabled { opacity: 0.42; pointer-events: none; }
+
+.row { display: flex; gap: 8px; align-items: center; }
+.row-wrap { display: flex; gap: 8px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+input[type="text"], input[type="number"], input[type="url"], select, textarea {
+  width: 100%; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border);
+  background: var(--code-bg); color: var(--text); font-size: 14px; font-family: inherit; outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+textarea.code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; line-height: 1.5; min-height: 290px; resize: vertical; tab-size: 2; }
+
+/* Project Cards */
+.prj-item {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border); margin-bottom: 10px;
+  transition: transform 240ms var(--spring), border-color 160ms ease;
+}
+.prj-item.selected { border-color: var(--accent); background: rgba(16,185,129,0.09); }
+.prj-item:active { transform: scale(0.985); }
+.prj-icon { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--surface2); }
+.prj-meta { flex: 1; min-width: 0; }
+.prj-name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prj-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.16); color: var(--accent-hi); }
+
+/* File chips */
+.file-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+.fchip {
+  flex-shrink: 0; padding: 6px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface2); color: var(--muted); cursor: pointer;
+}
+.fchip.active { background: rgba(16,185,129,0.18); border-color: var(--accent); color: var(--text); }
+
+/* Toggle switches */
+.toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.toggle-row:last-child { border-bottom: 0; }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* Segmented control */
+.seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 11px; background: var(--code-bg); border: 1px solid var(--border); gap: 3px; }
+.seg button { min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; }
+.seg button.active { background: var(--surface2); color: var(--text); border: 1px solid var(--border-top); }
+
+/* Preview frame */
+.preview-box { width: 100%; height: 460px; border-radius: 16px; border: 2px solid var(--border); overflow: hidden; background: #000; }
+.preview-box iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+
+/* Build History */
+.build-item { padding: 11px; border-radius: 12px; background: var(--code-bg); border: 1px solid var(--border); margin-bottom: 8px; }
+.build-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13.5px; }
+.build-sha { font-family: ui-monospace, monospace; font-size: 11px; color: var(--dim); word-break: break-all; margin: 5px 0 8px; }
+
+/* Bottom Navigation */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 64px;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--nav-bg); border-top: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+}
+.nav-btn {
+  border: 0; background: none; color: var(--muted); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.nav-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-btn.active { color: var(--accent-hi); }
+
+.toast {
+  position: fixed; left: 16px; right: 16px; bottom: 76px; padding: 12px 14px;
+  border-radius: 12px; background: #142621; border: 1px solid rgba(52,211,153,0.45);
+  color: #F2F7F5; font-size: 13.5px; font-weight: 600; z-index: 90;
+  opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 200ms var(--ease);
+}
+.toast.show { opacity: 1; transform: none; }
+
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 80;
+}
+.modal-bg.show { display: flex; }
+.modal { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border-top); border-radius: 18px; padding: 16px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-dot">&lt;/&gt;</div>
+    <span>ApkForge</span>
+  </div>
+  <div class="active-pill num" id="hdrProject">—</div>
+</header>
+
+<main class="main">
+  <!-- 1. PROJECTS -->
+  <section class="view active" id="view-projects">
+    <div class="row" style="margin-bottom:12px;">
+      <button class="btn primary" style="flex:1" id="btnNewProject">+ Новый проект</button>
+      <button class="btn" id="btnImportPrj">Импорт .zip</button>
+    </div>
+    <div id="projectList"></div>
+  </section>
+
+  <!-- 2. CODE & FILES -->
+  <section class="view" id="view-code">
+    <div class="card">
+      <div class="card-title"><span data-i18n="srcMode">Режим источника</span></div>
+      <div class="seg" id="segMode">
+        <button data-mode="local" class="active" data-i18n="modeLocal">HTML / Файлы</button>
+        <button data-mode="url" data-i18n="modeUrl">Веб-ссылка (URL)</button>
+      </div>
+      <div class="field" id="urlBox" style="margin-top:10px;display:none;">
+        <label data-i18n="startUrl">Стартовый URL</label>
+        <input type="url" id="inStartUrl" placeholder="https://example.com" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="filesTitle">Файлы проекта (www/)</span>
+        <span class="num" id="editorStats">0 lines</span>
+      </div>
+      <div class="file-bar" id="fileBar"></div>
+      <div class="row-wrap" style="margin-bottom:10px;">
+        <button class="btn sm" id="btnAddFile">+ Файл</button>
+        <button class="btn sm" id="btnPickAsset">Импорт файла</button>
+        <button class="btn sm" id="btnPickZip">Импорт ZIP</button>
+        <button class="btn sm" id="btnSaveCode">Сохранить</button>
+        <button class="btn sm danger" id="btnDelFile">Удалить</button>
+      </div>
+      <textarea class="code" id="codeEditor" spellcheck="false"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="previewTitle">Живой предпросмотр</span>
+        <button class="btn sm" id="btnRefreshPreview">Обновить</button>
+      </div>
+      <div class="preview-box"><iframe id="previewFrame"></iframe></div>
+    </div>
+  </section>
+
+  <!-- 3. APK CONFIG & ICON -->
+  <section class="view" id="view-config">
+    <div class="card">
+      <div class="card-title" data-i18n="identityTitle">Идентификация и иконка</div>
+      <div class="row" style="margin-bottom:12px;">
+        <img id="cfgIconImg" class="prj-icon" style="width:64px;height:64px;border-radius:16px;" alt="" />
+        <div class="col" style="flex:1;">
+          <div class="row">
+            <button class="btn sm" id="btnPickIcon" style="flex:1">Выбрать PNG/JPG</button>
+            <button class="btn sm" id="btnGenIcon" style="flex:1">Сгенерировать</button>
+          </div>
+          <div class="row">
+            <input type="text" id="inIconLetter" value="A" maxlength="2" style="width:58px;text-align:center;" />
+            <input type="text" id="inIconColor" value="#10B981" style="flex:1;" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field"><label data-i18n="appName">Название приложения</label><input type="text" id="inAppName" /></div>
+      <div class="field"><label data-i18n="pkgId">Package ID (не меняйте для обновлений)</label><input type="text" id="inPkgId" /></div>
+      <div class="row">
+        <div class="field" style="flex:1;"><label data-i18n="orientation">Ориентация</label>
+          <select id="inOrient">
+            <option value="auto">Авто</option>
+            <option value="portrait">Портретная</option>
+            <option value="landscape">Альбомная</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1;"><label data-i18n="statusColor">Цвет статус-бара</label><input type="text" id="inStatusColor" value="#0B1110" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" data-i18n="behaviorTitle">Поведение и разрешения</div>
+      <label class="toggle-row"><span data-i18n="tFull">Полноэкранный режим</span><input type="checkbox" id="chkFull" /></label>
+      <label class="toggle-row"><span data-i18n="tSplash">Заставка при запуске</span><input type="checkbox" id="chkSplash" /></label>
+      <label class="toggle-row"><span data-i18n="tKeep">Не выключать экран</span><input type="checkbox" id="chkKeep" /></label>
+      <label class="toggle-row"><span data-i18n="tZoom">Масштабирование (Zoom)</span><input type="checkbox" id="chkZoom" /></label>
+      <label class="toggle-row"><span data-i18n="tBack">Кнопка Назад по истории</span><input type="checkbox" id="chkBack" /></label>
+      <label class="toggle-row"><span>INTERNET</span><input type="checkbox" id="chkNet" /></label>
+      <label class="toggle-row"><span>CAMERA</span><input type="checkbox" id="chkCam" /></label>
+      <label class="toggle-row"><span>RECORD_AUDIO</span><input type="checkbox" id="chkMic" /></label>
+      <label class="toggle-row"><span>ACCESS_FINE_LOCATION</span><input type="checkbox" id="chkLoc" /></label>
+      <label class="toggle-row"><span>VIBRATE</span><input type="checkbox" id="chkVib" /></label>
+    </div>
+
+    <button class="btn primary full" id="btnSaveCfg">Сохранить настройки</button>
+  </section>
+
+  <!-- 4. BUILD & VERSION UPDATES -->
+  <section class="view" id="view-build">
+    <div class="card">
+      <div class="card-title"><span data-i18n="verTitle">Версия и пересборка (обновление)</span><span class="badge num" id="verBadge">v1.0 • #1</span></div>
+      <div class="row">
+        <div class="field" style="flex:1;"><label data-i18n="verName">Версия (X.Y)</label><input type="text" id="inVerName" class="num" /></div>
+        <div class="field" style="flex:1;"><label>Version Code</label><input type="number" id="inVerCode" class="num" min="1" /></div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <button class="btn sm" style="flex:1" id="btnBumpMinor">+0.1 Обновить</button>
+        <button class="btn sm" style="flex:1" id="btnBumpMajor">+1.0 Крупная</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:12px;" data-i18n="keyNote">
+        У проекта постоянный RSA-2048 ключ и Package ID: при поднятии версии новый APK устанавливается поверх старого без потери данных.
+      </div>
+      <button class="btn primary full" id="btnBuildApk" style="min-height:46px;font-size:15px;">Собрать и подписать APK</button>
+      <button class="btn full" id="btnBumpAndBuild" style="margin-top:8px;">Поднять версию (+0.1) и пересобрать</button>
+      <div id="buildStatus" style="margin-top:10px;font-size:12.5px;color:var(--accent-hi);"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span data-i18n="histTitle">История сборок</span><span class="num" id="buildCount">0</span></div>
+      <div id="buildHistory"></div>
+    </div>
+  </section>
+
+  <!-- 5. SETTINGS (RU / EN lives ONLY here!) -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <div class="card-title" data-i18n="langTitle">Язык интерфейса</div>
+      <div class="seg" id="segLang">
+        <button data-lang="ru" class="active">Русский</button>
+        <button data-lang="en">English</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" data-i18n="themeTitle">Тема оформления</div>
+      <div class="seg" id="segTheme">
+        <button data-theme="dark" class="active" data-i18n="thDark">Тёмная</button>
+        <button data-theme="light" data-i18n="thLight">Светлая</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" data-i18n="prjActions">Действия с текущим проектом</div>
+      <div class="col">
+        <button class="btn" id="btnExportZip">Экспорт проекта (.apkforge.zip)</button>
+        <button class="btn" id="btnDupProject">Дублировать проект</button>
+        <button class="btn danger" id="btnDelProject">Удалить проект</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" data-i18n="telTitle">Анонимная диагностика (Opt-In)</div>
+      <label class="toggle-row"><span data-i18n="telToggle">Отправлять анонимную диагностику и отчёты о вылетах</span><input type="checkbox" id="chkTelemetry" /></label>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;margin:6px 0 10px;" data-i18n="telSub">Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных.</div>
+      <button class="btn sm" id="btnTelPreview" data-i18n="telWhat">Что именно отправляется?</button>
+    </div>
+    <div class="card">
+      <div class="card-title" data-i18n="aboutTitle">О программе</div>
+      <div style="font-size:13.5px;line-height:1.5;color:var(--muted);">
+        <strong style="color:var(--text);">ApkForge <span id="aboutVer" class="num">v1.0</span></strong> — Master202p<br/>
+        <span data-i18n="aboutDesc">Безлимитный офлайн-конструктор HTML в APK. Подпись RSA-2048 (v1 + v2), постоянные ключи и безлимитные проекты.</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="projects">
+    <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    <span data-i18n="navProjects">Проекты</span>
+  </button>
+  <button class="nav-btn" data-tab="code">
+    <svg viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-5-8-2 10"/></svg>
+    <span data-i18n="navCode">Код</span>
+  </button>
+  <button class="nav-btn" data-tab="config">
+    <svg viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 1 0 0 4m0-4a2 2 0 1 1 0 4m-6 8a2 2 0 1 0 0-4m0 4a2 2 0 1 1 0-4m0 4v2m0-6V4m12 10a2 2 0 1 0 0-4m0 4a2 2 0 1 1 0-4m0 4v4m0-8V4m-6 6v10"/></svg>
+    <span data-i18n="navConfig">APK</span>
+  </button>
+  <button class="nav-btn" data-tab="build">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    <span data-i18n="navBuild">Сборка</span>
+  </button>
+  <button class="nav-btn" data-tab="settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+    <span data-i18n="navSettings">Настройки</span>
+  </button>
+</nav>
+
+<div class="modal-bg" id="newModal">
+  <div class="modal">
+    <div class="card-title" data-i18n="newModalTitle">Новый проект</div>
+    <div class="field"><label data-i18n="appName">Название приложения</label><input type="text" id="newPrjName" value="My WebApp" /></div>
+    <div class="field"><label data-i18n="templateLbl">Шаблон</label>
+      <select id="newPrjTpl">
+        <option value="blank">HTML5 Стартовый</option>
+        <option value="clicker">Игра-кликер</option>
+        <option value="notes">Список задач</option>
+        <option value="url">Обёртка сайта (URL)</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <button class="btn" style="flex:1" id="btnCancelNew">Отмена</button>
+      <button class="btn primary" style="flex:1" id="btnCreateConfirm">Создать</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="telModal">
+  <div class="modal">
+    <div class="card-title" data-i18n="telWhat">Что именно отправляется?</div>
+    <pre id="telJsonPre" style="margin:0 0 12px;padding:10px;border-radius:10px;background:var(--code-bg);border:1px solid var(--border);font-size:11px;max-height:260px;overflow:auto;white-space:pre-wrap;color:var(--muted);"></pre>
+    <div class="row">
+      <button class="btn" style="flex:1" id="btnTelCopy">Copy JSON</button>
+      <button class="btn primary" style="flex:1" id="btnTelClose">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const I18N = {
+  ru: {
+    navProjects:'Проекты', navCode:'Код', navConfig:'APK', navBuild:'Сборка', navSettings:'Настройки',
+    srcMode:'Режим источника', modeLocal:'HTML / Файлы', modeUrl:'Веб-ссылка (URL)', startUrl:'Стартовый URL',
+    filesTitle:'Файлы проекта (www/)', previewTitle:'Живой предпросмотр', identityTitle:'Идентификация и иконка',
+    appName:'Название приложения', pkgId:'Package ID (не меняйте для обновлений)', orientation:'Ориентация',
+    statusColor:'Цвет статус-бара', behaviorTitle:'Поведение и разрешения', tFull:'Полноэкранный режим',
+    tSplash:'Заставка при запуске', tKeep:'Не выключать экран', tZoom:'Масштабирование (Zoom)', tBack:'Кнопка Назад по истории',
+    verTitle:'Версия и пересборка (обновление)', verName:'Версия (X.Y)',
+    keyNote:'У проекта постоянный RSA-2048 ключ и Package ID: при поднятии версии новый APK устанавливается поверх старого без потери данных.',
+    histTitle:'История сборок', langTitle:'Язык интерфейса', themeTitle:'Тема оформления', thDark:'Тёмная', thLight:'Светлая',
+    prjActions:'Действия с текущим проектом', aboutTitle:'О программе',
+    aboutDesc:'Безлимитный офлайн-конструктор HTML в APK. Подпись RSA-2048 (v1 + v2), постоянные ключи и безлимитные проекты.',
+    newModalTitle:'Новый проект', templateLbl:'Шаблон',
+    btnNew:'+ Новый проект', btnImp:'Импорт .zip', btnBuild:'Собрать и подписать APK',
+    btnBumpBuild:'Поднять версию (+0.1) и пересобрать', btnInstall:'Установить APK', btnShare:'Поделиться',
+    saved:'Сохранено', building:'Сборка и подпись APK (v1 + v2)...', builtOk:'APK готов!', noBuilds:'Пока нет сборок',
+    telTitle:'Анонимная диагностика (Opt-In)', telToggle:'Отправлять анонимную диагностику и отчёты о вылетах',
+    telSub:'Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных.', telWhat:'Что именно отправляется?'
+  },
+  en: {
+    navProjects:'Projects', navCode:'Code', navConfig:'APK', navBuild:'Build', navSettings:'Settings',
+    srcMode:'Source Mode', modeLocal:'HTML / Files', modeUrl:'Web URL', startUrl:'Start URL',
+    filesTitle:'Project Files (www/)', previewTitle:'Live Preview', identityTitle:'Identity & Icon',
+    appName:'App Name', pkgId:'Package ID (keep stable for updates)', orientation:'Orientation',
+    statusColor:'Status Bar Color', behaviorTitle:'Behavior & Permissions', tFull:'Fullscreen Mode',
+    tSplash:'Launch Splash Screen', tKeep:'Keep Screen On', tZoom:'Pinch to Zoom', tBack:'Back Button History',
+    verTitle:'Version & Rebuild (Update)', verName:'Version (X.Y)',
+    keyNote:'Each project keeps a persistent RSA-2048 key and Package ID so higher-version APKs install as in-place updates without losing app data.',
+    histTitle:'Build History', langTitle:'Interface Language', themeTitle:'Theme', thDark:'Dark', thLight:'Light',
+    prjActions:'Current Project Actions', aboutTitle:'About',
+    aboutDesc:'Unlimited offline HTML-to-APK builder. RSA-2048 signing (v1 + v2), persistent keys, and unlimited saved projects.',
+    newModalTitle:'New Project', templateLbl:'Template',
+    btnNew:'+ New Project', btnImp:'Import .zip', btnBuild:'Build & Sign APK',
+    btnBumpBuild:'Bump Version (+0.1) & Rebuild', btnInstall:'Install APK', btnShare:'Share',
+    saved:'Saved', building:'Compiling & signing APK (v1 + v2)...', builtOk:'APK ready!', noBuilds:'No builds yet',
+    telTitle:'Anonymous Diagnostics (Opt-In)', telToggle:'Send anonymous diagnostics & crash reports',
+    telSub:'Helps fix bugs faster. No files, URLs, paths, or personal data.', telWhat:'What is sent?'
+  }
+};
+
+let state = { lang: 'ru', theme: 'dark', telemetryEnabled: false, version: '1.0', projects: [], current: null, files: [], activeFile: 'index.html', busy: false };
+
+const $ = id => document.getElementById(id);
+function t(k){ return (I18N[state.lang] || I18N.ru)[k] || k; }
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(el._tm); el._tm=setTimeout(()=>el.classList.remove('show'), 2200); }
+function fmtSize(b){ if(b<1024) return b+' B'; if(b<1048576) return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(2)+' MB'; }
+
+function applyLangAndTheme(){
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (I18N[state.lang][k]) el.textContent = I18N[state.lang][k]; });
+  $('btnNewProject').textContent = t('btnNew');
+  $('btnImportPrj').textContent = t('btnImp');
+  $('btnBuildApk').textContent = t('btnBuild');
+  $('btnBumpAndBuild').textContent = t('btnBumpBuild');
+  $('aboutVer').textContent = 'v' + state.version;
+  document.querySelectorAll('#segLang button').forEach(b => b.classList.toggle('active', b.dataset.lang === state.lang));
+  document.querySelectorAll('#segTheme button').forEach(b => b.classList.toggle('active', b.dataset.theme === state.theme));
+  renderBuilds();
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'code') refreshPreview();
+}
+
+function reloadProjects(selectId){
+  state.projects = JSON.parse(NativeStudio.listProjects() || '[]');
+  if (state.projects.length === 0) {
+    const p = JSON.parse(NativeStudio.createProject('My First App', 'blank'));
+    state.projects = [p];
+  }
+  const target = selectId ? state.projects.find(p => p.id === selectId) : (state.current ? state.projects.find(p => p.id === state.current.id) : state.projects[0]);
+  selectProject(target || state.projects[0]);
+}
+
+function selectProject(p){
+  state.current = p;
+  $('hdrProject').textContent = p.appName + ' · v' + p.versionName;
+  renderProjectList();
+  populateFields();
+  loadProjectFiles();
+  renderBuilds();
+}
+
+function renderProjectList(){
+  const box = $('projectList');
+  box.innerHTML = '';
+  state.projects.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'prj-item' + (state.current && state.current.id === p.id ? ' selected' : '');
+    div.innerHTML = `<img class="prj-icon" src="${p.iconDataUrl||''}" alt=""/><div class="prj-meta"><div class="prj-name">${esc(p.appName)}</div><div class="prj-sub">${esc(p.packageId)}</div></div><span class="badge num">v${esc(p.versionName)}</span>`;
+    div.onclick = () => { selectProject(p); switchTab('code'); };
+    box.appendChild(div);
+  });
+}
+
+function populateFields(){
+  const p = state.current; if (!p) return;
+  $('cfgIconImg').src = p.iconDataUrl || '';
+  $('inAppName').value = p.appName || '';
+  $('inPkgId').value = p.packageId || '';
+  $('inOrient').value = p.orientation || 'auto';
+  $('inStatusColor').value = p.statusBarColor || '#0B1110';
+  $('inStartUrl').value = p.startUrl || '';
+  $('chkFull').checked = !!p.fullscreen;
+  $('chkSplash').checked = p.splashEnabled !== false;
+  $('chkKeep').checked = !!p.keepScreenOn;
+  $('chkZoom').checked = !!p.zoomEnabled;
+  $('chkBack').checked = p.backButtonHistory !== false;
+  $('chkNet').checked = p.permInternet !== false;
+  $('chkCam').checked = !!p.permCamera;
+  $('chkMic').checked = !!p.permAudio;
+  $('chkLoc').checked = !!p.permLocation;
+  $('chkVib').checked = p.permVibrate !== false;
+  $('inVerName').value = p.versionName || '1.0';
+  $('inVerCode').value = p.versionCode || 1;
+  $('verBadge').textContent = 'v' + p.versionName + ' • #' + p.versionCode;
+  document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('active', b.dataset.mode === (p.mode || 'local')));
+  $('urlBox').style.display = p.mode === 'url' ? 'block' : 'none';
+}
+
+function loadProjectFiles(){
+  if (!state.current) return;
+  state.files = JSON.parse(NativeStudio.listWwwFiles(state.current.id) || '[]');
+  if (!state.files.some(f => f.path === state.activeFile)) {
+    state.activeFile = state.files.length ? state.files[0].path : 'index.html';
+  }
+  const bar = $('fileBar');
+  bar.innerHTML = '';
+  state.files.forEach(f => {
+    const b = document.createElement('button');
+    b.className = 'fchip' + (f.path === state.activeFile ? ' active' : '');
+    b.textContent = f.path;
+    b.onclick = () => { saveCurrentCode(true); state.activeFile = f.path; loadProjectFiles(); };
+    bar.appendChild(b);
+  });
+  const txt = NativeStudio.readWwwFile(state.current.id, state.activeFile);
+  $('codeEditor').value = txt;
+  updateEditorStats();
+}
+
+function updateEditorStats(){
+  const v = $('codeEditor').value || '';
+  $('editorStats').textContent = v.split('\n').length + ' lines · ' + v.length + ' chars';
+}
+
+function saveCurrentCode(silent){
+  if (!state.current || !state.activeFile) return;
+  NativeStudio.writeWwwFile(state.current.id, state.activeFile, $('codeEditor').value);
+  if (!silent) { toast(t('saved')); refreshPreview(); }
+}
+
+function refreshPreview(){
+  if (!state.current) return;
+  const f = $('previewFrame');
+  if (state.current.mode === 'url' && state.current.startUrl) {
+    f.src = state.current.startUrl;
+  } else {
+    f.src = 'https://preview.apkforge.local/' + state.current.id + '/index.html?t=' + Date.now();
+  }
+}
+
+function collectAndSaveProject(silent){
+  if (!state.current) return;
+  const p = Object.assign({}, state.current, {
+    appName: $('inAppName').value.trim() || 'My App',
+    packageId: $('inPkgId').value.trim() || 'com.apkforge.app',
+    orientation: $('inOrient').value,
+    statusBarColor: $('inStatusColor').value.trim() || '#0B1110',
+    navBarColor: $('inStatusColor').value.trim() || '#0B1110',
+    startUrl: $('inStartUrl').value.trim(),
+    fullscreen: $('chkFull').checked,
+    splashEnabled: $('chkSplash').checked,
+    keepScreenOn: $('chkKeep').checked,
+    zoomEnabled: $('chkZoom').checked,
+    backButtonHistory: $('chkBack').checked,
+    permInternet: $('chkNet').checked,
+    permCamera: $('chkCam').checked,
+    permAudio: $('chkMic').checked,
+    permLocation: $('chkLoc').checked,
+    permVibrate: $('chkVib').checked,
+    versionName: $('inVerName').value.trim() || '1.0',
+    versionCode: Math.max(1, parseInt($('inVerCode').value, 10) || 1)
+  });
+  const saved = JSON.parse(NativeStudio.saveProject(JSON.stringify(p)));
+  if (!saved.error) {
+    state.current = saved;
+    reloadProjects(saved.id);
+    if (!silent) toast(t('saved'));
+  }
+}
+
+function renderBuilds(){
+  const box = $('buildHistory');
+  const builds = (state.current && state.current.builds) ? state.current.builds : [];
+  $('buildCount').textContent = builds.length;
+  if (!builds.length) {
+    box.innerHTML = `<div style="color:var(--dim);font-size:13px;padding:10px 0;">${t('noBuilds')}</div>`;
+    return;
+  }
+  box.innerHTML = '';
+  builds.forEach(b => {
+    const d = document.createElement('div');
+    d.className = 'build-item';
+    d.innerHTML = `
+      <div class="build-top"><span>${esc(b.fileName)}</span><span class="badge num">v${esc(b.versionName)} (#${b.versionCode})</span></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px;" class="num">${fmtSize(b.size)} · ${esc(b.builtAt)} · ${b.elapsedMs||0} ms</div>
+      <div class="build-sha">SHA-256: ${esc(b.sha256||'')}</div>
+      <div class="row">
+        <button class="btn primary sm" style="flex:1" data-act="inst">${t('btnInstall')}</button>
+        <button class="btn sm" style="flex:1" data-act="share">${t('btnShare')}</button>
+        <button class="btn sm" data-act="sha">SHA</button>
+      </div>`;
+    d.querySelector('[data-act="inst"]').onclick = () => NativeStudio.installApk(b.exportRel);
+    d.querySelector('[data-act="share"]').onclick = () => NativeStudio.shareExport(b.exportRel, 'application/vnd.android.package-archive');
+    d.querySelector('[data-act="sha"]').onclick = () => NativeStudio.copyText(b.sha256 || '');
+    box.appendChild(d);
+  });
+}
+
+function triggerBuild(){
+  if (state.busy || !state.current) return;
+  saveCurrentCode(true);
+  collectAndSaveProject(true);
+  state.busy = true;
+  $('btnBuildApk').disabled = true;
+  $('btnBumpAndBuild').disabled = true;
+  $('buildStatus').textContent = t('building');
+  NativeStudio.buildApkAsync(state.current.id);
+}
+
+window.onNativeBuildDone = function(rec){
+  state.busy = false;
+  $('btnBuildApk').disabled = false;
+  $('btnBumpAndBuild').disabled = false;
+  $('buildStatus').textContent = `${t('builtOk')} ${rec.fileName} (${fmtSize(rec.size)}, ${rec.elapsedMs} ms)`;
+  toast(t('builtOk'));
+  reloadProjects(state.current.id);
+};
+window.onNativeBuildError = function(err){
+  state.busy = false;
+  $('btnBuildApk').disabled = false;
+  $('btnBumpAndBuild').disabled = false;
+  $('buildStatus').textContent = 'Error: ' + err;
+  toast('Error: ' + err);
+};
+window.onNativeImportDone = function(){ loadProjectFiles(); refreshPreview(); toast(t('saved')); };
+window.onNativeIconDone = function(url){ $('cfgIconImg').src = url; reloadProjects(state.current.id); toast(t('saved')); };
+window.onNativeProjectImported = function(p){ reloadProjects(p.id); toast(t('saved')); };
+window.onNativeError = function(e){ toast('Error: ' + e); };
+
+function esc(s){ return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+// Wire UI events
+document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+$('btnNewProject').onclick = () => $('newModal').classList.add('show');
+$('btnCancelNew').onclick = () => $('newModal').classList.remove('show');
+$('btnCreateConfirm').onclick = () => {
+  const n = $('newPrjName').value.trim() || 'My WebApp';
+  const tpl = $('newPrjTpl').value;
+  const p = JSON.parse(NativeStudio.createProject(n, tpl));
+  $('newModal').classList.remove('show');
+  reloadProjects(p.id);
+  switchTab('code');
+};
+$('btnImportPrj').onclick = () => NativeStudio.pickImportProject();
+
+document.querySelectorAll('#segMode button').forEach(b => b.onclick = () => {
+  if (!state.current) return;
+  state.current.mode = b.dataset.mode;
+  collectAndSaveProject(true);
+  populateFields();
+});
+$('codeEditor').addEventListener('input', updateEditorStats);
+$('btnSaveCode').onclick = () => saveCurrentCode(false);
+$('btnRefreshPreview').onclick = () => { saveCurrentCode(true); refreshPreview(); };
+$('btnAddFile').onclick = () => {
+  const name = prompt('Filename (e.g. style.css, app.js):', 'app.js');
+  if (!name || !state.current) return;
+  NativeStudio.writeWwwFile(state.current.id, name.trim(), '');
+  state.activeFile = name.trim();
+  loadProjectFiles();
+};
+$('btnDelFile').onclick = () => {
+  if (!state.current || state.activeFile === 'index.html') return;
+  NativeStudio.deleteWwwFile(state.current.id, state.activeFile);
+  state.activeFile = 'index.html';
+  loadProjectFiles();
+};
+$('btnPickAsset').onclick = () => state.current && NativeStudio.pickAssetFile(state.current.id);
+$('btnPickZip').onclick = () => state.current && NativeStudio.pickZipIntoWww(state.current.id);
+
+$('btnPickIcon').onclick = () => state.current && NativeStudio.pickIconImage(state.current.id);
+$('btnGenIcon').onclick = () => {
+  if (!state.current) return;
+  const res = JSON.parse(NativeStudio.generateIcon(state.current.id, $('inIconLetter').value || 'A', $('inIconColor').value || '#10B981', '#064E3B'));
+  if (res.iconDataUrl) { $('cfgIconImg').src = res.iconDataUrl; reloadProjects(state.current.id); toast(t('saved')); }
+};
+$('btnSaveCfg').onclick = () => collectAndSaveProject(false);
+
+$('btnBumpMinor').onclick = () => {
+  if (!state.current) return;
+  collectAndSaveProject(true);
+  const p = JSON.parse(NativeStudio.bumpVersion(state.current.id, 'minor'));
+  reloadProjects(p.id);
+  toast('v' + p.versionName + ' (#' + p.versionCode + ')');
+};
+$('btnBumpMajor').onclick = () => {
+  if (!state.current) return;
+  collectAndSaveProject(true);
+  const p = JSON.parse(NativeStudio.bumpVersion(state.current.id, 'major'));
+  reloadProjects(p.id);
+  toast('v' + p.versionName + ' (#' + p.versionCode + ')');
+};
+$('btnBuildApk').onclick = triggerBuild;
+$('btnBumpAndBuild').onclick = () => {
+  if (!state.current || state.busy) return;
+  saveCurrentCode(true);
+  collectAndSaveProject(true);
+  const p = JSON.parse(NativeStudio.bumpVersion(state.current.id, 'minor'));
+  state.current = p;
+  populateFields();
+  triggerBuild();
+};
+
+document.querySelectorAll('#segLang button').forEach(b => b.onclick = () => {
+  state.lang = b.dataset.lang;
+  NativeStudio.saveSettings(JSON.stringify({ lang: state.lang, theme: state.theme, telemetryEnabled: state.telemetryEnabled }));
+  applyLangAndTheme();
+});
+document.querySelectorAll('#segTheme button').forEach(b => b.onclick = () => {
+  state.theme = b.dataset.theme;
+  NativeStudio.saveSettings(JSON.stringify({ lang: state.lang, theme: state.theme, telemetryEnabled: state.telemetryEnabled }));
+  applyLangAndTheme();
+});
+$('chkTelemetry').onchange = () => {
+  state.telemetryEnabled = $('chkTelemetry').checked;
+  NativeStudio.saveSettings(JSON.stringify({ lang: state.lang, theme: state.theme, telemetryEnabled: state.telemetryEnabled }));
+  toast(t('saved'));
+};
+$('btnTelPreview').onclick = () => {
+  $('telJsonPre').textContent = NativeStudio.getTelemetrySample();
+  $('telModal').classList.add('show');
+};
+$('btnTelClose').onclick = () => $('telModal').classList.remove('show');
+$('btnTelCopy').onclick = () => NativeStudio.copyText($('telJsonPre').textContent);
+$('btnExportZip').onclick = () => state.current && NativeStudio.exportProjectZip(state.current.id);
+$('btnDupProject').onclick = () => {
+  if (!state.current) return;
+  const p = JSON.parse(NativeStudio.duplicateProject(state.current.id));
+  reloadProjects(p.id);
+  switchTab('projects');
+};
+$('btnDelProject').onclick = () => {
+  if (!state.current || !confirm('Delete ' + state.current.appName + '?')) return;
+  NativeStudio.deleteProject(state.current.id);
+  state.current = null;
+  reloadProjects();
+  switchTab('projects');
+};
+
+// Boot
+(function init(){
+  try {
+    const info = JSON.parse(NativeStudio.getAppInfo() || '{}');
+    state.version = info.version || '1.0';
+    if (info.settings) {
+      state.lang = info.settings.lang || 'ru';
+      state.theme = info.settings.theme || 'dark';
+      state.telemetryEnabled = !!info.settings.telemetryEnabled;
+      $('chkTelemetry').checked = state.telemetryEnabled;
+    }
+  } catch (e) {}
+  applyLangAndTheme();
+  reloadProjects();
+})();
+</script>
+</body>
+</html>

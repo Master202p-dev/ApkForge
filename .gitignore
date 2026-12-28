@@ -1,0 +1,17 @@
+dist/
+obj/
+backup/
+*.exe
+*.apk
+*.zip
+*.bak
+*.tmp
+*.part
+*.log
+*.keystore
+*.jks
+src/VersionInfo.g.cs
+build/template-runtime.apk
+android/build/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ApkForge — Безлимитный офлайн-конструктор HTML в APK</title>
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <style>
+    :root {
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --accent: #10B981;
+      --accent-hi: #34D399;
+      --accent-lo: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-border: rgba(52, 211, 153, 0.40);
+      --accent-ink: #042216;
+      --ok: #34D399;
+      --warn: #FBBF24;
+      --err: #F87171;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0B1110;
+      --surface: #121B19;
+      --surface-alt: #172320;
+      --surface-glass: rgba(255, 255, 255, 0.075);
+      --surface-active: rgba(255, 255, 255, 0.085);
+      --border: rgba(255, 255, 255, 0.095);
+      --border-top: rgba(255, 255, 255, 0.22);
+      --divider: rgba(255, 255, 255, 0.08);
+      --text: #F2F7F5;
+      --muted: #9CB3AB;
+      --dim: #6C847C;
+      --accent-text: #34D399;
+      --nav-bg: rgba(11, 17, 16, 0.82);
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+      --code-bg: #0A0F0E;
+      --seg-bg: rgba(255, 255, 255, 0.07);
+      --seg-thumb: rgba(255, 255, 255, 0.17);
+      --vg-bg: rgba(255, 255, 255, 0.08);
+      --vg-fg: rgba(242, 247, 245, 0.84);
+    }
+
+    :root[data-theme="light"] {
+      --bg: #F2F6F4;
+      --surface: #FFFFFF;
+      --surface-alt: #EBF2EE;
+      --surface-glass: rgba(17, 26, 23, 0.045);
+      --surface-active: rgba(17, 26, 23, 0.065);
+      --border: rgba(17, 26, 23, 0.10);
+      --border-top: rgba(255, 255, 255, 0.95);
+      --divider: rgba(17, 26, 23, 0.08);
+      --text: #111A17;
+      --muted: #475E56;
+      --dim: #647C74;
+      --accent-text: #047857;
+      --nav-bg: rgba(242, 246, 244, 0.88);
+      --shadow: 0 20px 52px rgba(17, 26, 23, 0.09), 0 2px 6px rgba(17, 26, 23, 0.04);
+      --code-bg: #F6FAF8;
+      --seg-bg: rgba(17, 26, 23, 0.06);
+      --seg-thumb: #FFFFFF;
+      --vg-bg: rgba(17, 26, 23, 0.06);
+      --vg-fg: rgba(17, 26, 23, 0.78);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 220ms var(--ease-out), color 180ms var(--ease-out);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 22px; }
+
+    /* Sticky Glass Nav */
+    nav {
+      position: sticky; top: 0; z-index: 40; height: 64px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--divider);
+      display: flex; align-items: center;
+    }
+    .nav-in {
+      width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 700; font-size: 16px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .ver-pill {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text);
+    }
+    .nav-links { display: flex; align-items: center; gap: 22px; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500; transition: color 150ms ease; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+
+    .lang-seg {
+      position: relative; display: inline-grid; grid-template-columns: 1fr 1fr;
+      height: 28px; padding: 2px; border-radius: 9px;
+      background: var(--seg-bg); border: 1px solid var(--border);
+    }
+    .lang-seg .thumb {
+      position: absolute; top: 2px; left: 2px; width: calc(50% - 2px); height: calc(100% - 4px);
+      border-radius: 7px; background: var(--seg-thumb); border: 1px solid var(--border-top);
+      transition: transform 280ms var(--spring);
+    }
+    .lang-seg.is-en .thumb { transform: translateX(100%); }
+    .lang-seg button {
+      position: relative; z-index: 1; background: none; border: 0; color: var(--muted);
+      font-size: 11.5px; font-weight: 700; width: 38px; cursor: pointer;
+    }
+    .lang-seg button.active { color: var(--text); }
+
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface-glass); color: var(--text); cursor: pointer;
+      display: grid; place-items: center; transition: transform 260ms var(--spring), background-color 150ms ease;
+    }
+    .icon-btn:active { transform: scale(0.90); }
+    .icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* 5-phase interactive buttons with Pointer Spotlight */
+    .ui-btn {
+      position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 0 18px; border-radius: 12px; text-decoration: none; cursor: pointer;
+      font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border); border-top-color: var(--border-top);
+      transition: transform 300ms var(--spring), background-color 150ms var(--ease-out), border-color 150ms ease;
+    }
+    .ui-btn::before {
+      content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+      background: radial-gradient(140px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.22), transparent 65%);
+      transition: opacity 180ms ease;
+    }
+    .ui-btn:hover { transform: translateY(-1px); }
+    .ui-btn:hover::before { opacity: 1; }
+    .ui-btn:active { transform: scale(0.955); transition-duration: 75ms; }
+    .ui-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .ui-btn.primary {
+      background: linear-gradient(180deg, #24CE95 0%, #10B981 100%);
+      color: var(--accent-ink); border-color: rgba(52, 211, 153, 0.55); font-weight: 700;
+    }
+    .ui-btn.android {
+      background: var(--surface-alt); border-color: var(--accent-border); color: var(--text);
+    }
+    .ui-btn.sm { min-height: 36px; padding: 0 13px; font-size: 13px; border-radius: 10px; }
+    .ui-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+    /* Hero */
+    .hero { padding: 54px 0 42px; display: grid; grid-template-columns: 1.05fr 1.15fr; gap: 36px; align-items: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text);
+      font-size: 12px; font-weight: 700; margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 14px; font-size: clamp(30px, 4vw, 44px); line-height: 1.12; letter-spacing: -0.025em; }
+    .lead { margin: 0 0 22px; font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 520px; }
+    .hero-stats { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 24px; }
+    .stat { display: flex; flex-direction: column; }
+    .stat strong { font-size: 18px; color: var(--text); }
+    .stat span { font-size: 12px; color: var(--muted); }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .hash-meta {
+      padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px;
+    }
+    .hash-line { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .hash-line code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--dim); word-break: break-all; }
+
+    /* Right Showcase Panel: Interactive Demo + Live Screenshot */
+    .showcase-tabs { display: inline-flex; gap: 6px; padding: 4px; border-radius: 11px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 12px; }
+    .showcase-tabs button {
+      border: 0; border-radius: 8px; padding: 7px 14px; font-size: 12.5px; font-weight: 600;
+      background: transparent; color: var(--muted); cursor: pointer; transition: all 150ms ease;
+    }
+    .showcase-tabs button.active { background: var(--surface-alt); color: var(--text); }
+
+    .demo-win {
+      border-radius: 16px; background: var(--surface); border: 1px solid var(--border); border-top-color: var(--border-top);
+      box-shadow: var(--shadow); overflow: hidden; transition: transform 240ms var(--ease-out);
+    }
+    .demo-hdr {
+      height: 44px; padding: 0 12px 0 14px; border-bottom: 1px solid var(--divider);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .demo-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+    .demo-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+    .win-circles { display: flex; align-items: center; gap: 6px; }
+    .gc {
+      width: 28px; height: 28px; border-radius: 14px; border: 1px solid var(--border-top);
+      background: var(--vg-bg); color: var(--vg-fg); display: grid; place-items: center; cursor: pointer; padding: 0;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms ease, transform 280ms var(--spring);
+    }
+    .gc svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .gc:active { transform: scale(0.88); transition-duration: 75ms; }
+    .gc.min:hover { background: #FEBC2E; border-color: #FFD56E; color: #3D2800; }
+    .gc.max:hover { background: #28C840; border-color: #5CE470; color: #05330D; }
+    .gc.cls:hover { background: #FF5F57; border-color: #FF8780; color: #FFFFFF; }
+
+    .demo-body { padding: 16px; display: grid; gap: 12px; }
+    .demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .demo-field label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .demo-field input {
+      width: 100%; height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--code-bg); color: var(--text); font-size: 13px; font-family: inherit;
+    }
+    .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .demo-log {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; line-height: 1.55; color: var(--muted);
+      min-height: 106px; white-space: pre-wrap;
+    }
+    .shot-wrap { display: none; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface); }
+    .shot-wrap img { display: block; width: 100%; height: auto; }
+    .shot-bar { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--divider); }
+
+    /* Sections */
+    section.block { padding: 42px 0; }
+    .sec-head { margin-bottom: 22px; }
+    .sec-head h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; font-size: 14.5px; color: var(--muted); }
+
+    /* 3x2 Features Grid */
+    .feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .feat-card {
+      padding: 20px; border-radius: 16px; background: var(--surface);
+      border: 1px solid var(--border); border-top-color: var(--border-top);
+      transition: transform 240ms var(--ease-out), border-color 180ms ease;
+    }
+    .feat-card:hover { transform: translateY(-2px); border-color: var(--accent-border); }
+    .feat-ic {
+      width: 38px; height: 38px; border-radius: 11px; background: var(--accent-soft);
+      color: var(--accent-text); display: grid; place-items: center; margin-bottom: 12px;
+    }
+    .feat-ic svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .feat-card h3 { margin: 0 0 6px; font-size: 15.5px; }
+    .feat-card p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+
+    /* Smart Installer Safety Scanner Block */
+    .safe-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; align-items: stretch; }
+    .safe-box {
+      padding: 20px; border-radius: 16px; background: var(--surface);
+      border: 1px solid var(--border); border-top-color: var(--border-top);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .scan-list { display: flex; flex-direction: column; gap: 7px; margin: 12px 0; }
+    .scan-row {
+      display: flex; justify-content: space-between; align-items: center; padding: 8px 11px;
+      border-radius: 9px; background: var(--code-bg); border: 1px solid var(--border);
+      font-size: 12.5px; font-family: ui-monospace, Consolas, monospace;
+      opacity: 0.35; transition: opacity 220ms ease, border-color 220ms ease;
+    }
+    .scan-row.done { opacity: 1; }
+    .scan-row.keep { border-color: rgba(52, 211, 153, 0.32); }
+    .scan-row.clean { border-color: rgba(251, 191, 36, 0.35); }
+    .scan-tag { font-family: inherit; font-size: 11px; font-weight: 700; }
+    .scan-tag.ok { color: var(--ok); }
+    .scan-tag.warn { color: var(--warn); }
+
+    /* Editorial Master-Detail Devlog (#vlog) — strict calm matte surface, 1 divider, 1 release */
+    .ed-vlog {
+      display: grid; grid-template-columns: 204px 1fr;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    }
+    .ed-nav { border-right: 1px solid var(--divider); padding: 16px 10px; }
+    .ed-nav-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 10px 10px; font-size: 12px; font-weight: 600; color: var(--dim);
+    }
+    .ed-ver-btn {
+      display: flex; align-items: center; justify-content: space-between; width: 100%;
+      border: 0; border-radius: 8px; padding: 9px 10px; background: transparent;
+      color: var(--muted); font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left;
+    }
+    .ed-ver-btn:hover { color: var(--text); }
+    .ed-ver-btn.active { background: var(--surface-active); color: var(--text); }
+    .ed-dot { width: 6px; height: 6px; border-radius: 50%; background: transparent; flex-shrink: 0; }
+    .ed-ver-btn.active .ed-dot { background: var(--accent); }
+    .ed-article { padding: 24px 28px; }
+    .ed-meta { font-size: 12.5px; color: var(--dim); margin-bottom: 6px; }
+    .ed-title { margin: 0 0 10px; font-size: 21px; letter-spacing: -0.015em; }
+    .ed-summary { margin: 0 0 20px; font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+    .ed-group { margin-bottom: 18px; }
+    .ed-group-h { font-size: 12px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 8px; }
+    .ed-group-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+    .ed-group-list li { position: relative; padding-left: 20px; font-size: 14px; line-height: 1.55; color: var(--text); }
+    .ed-group-list li::before { content: "—"; position: absolute; left: 0; color: var(--dim); }
+    .ed-foot {
+      margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--divider);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .ed-foot-left, .ed-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .quiet-link { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 500; }
+    .quiet-link:hover { color: var(--text); }
+
+    footer { padding: 28px 0 40px; border-top: 1px solid var(--divider); margin-top: 32px; font-size: 13px; color: var(--dim); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    footer a { color: var(--muted); text-decoration: none; }
+
+    @media (max-width: 920px) {
+      .hero, .safe-grid { grid-template-columns: 1fr; }
+      .feat-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 640px) {
+      .feat-grid { grid-template-columns: 1fr; }
+      .demo-row { grid-template-columns: 1fr; }
+      .ed-vlog { grid-template-columns: 1fr; }
+      .ed-nav { border-right: 0; border-bottom: 1px solid var(--divider); }
+      .ed-article { padding: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-in">
+    <a class="brand" href="#">
+      <img src="assets/icon.png" alt="ApkForge" />
+      <span>ApkForge</span>
+      <span class="ver-pill num" id="navVer">v1.0</span>
+    </a>
+    <div class="nav-links">
+      <a href="#features" data-i18n="navFeatures">Возможности</a>
+      <a href="#safety" data-i18n="navSafety">Установщик</a>
+      <a href="#vlog" data-i18n="navVlog">Обновления</a>
+      <a href="https://github.com/Master202p-dev/ApkForge" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-seg" id="langSeg">
+        <div class="thumb"></div>
+        <button data-lang="ru" class="active">RU</button>
+        <button data-lang="en">EN</button>
+      </div>
+      <button class="icon-btn" id="btnTheme" title="Theme" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow num" data-i18n="eyebrow">∞ Безлимит · Windows .exe + Android .apk</div>
+      <h1 data-i18n="heroTitle">Конструктор HTML в APK без ограничений и облака</h1>
+      <p class="lead" data-i18n="heroLead">
+        Собирайте и подписывайте реальные Android-приложения из HTML, CSS, JS, папок, ZIP и сайтов полностью локально. Проекты сохраняются с постоянным ключом RSA-2048 — поднимайте версию и пересобирайте обновления поверх установленного приложения без потери данных.
+      </p>
+
+      <div class="hero-stats num">
+        <div class="stat"><strong data-i18n="stSpeedVal">~25 мс</strong><span data-i18n="stSpeed">сборка APK</span></div>
+        <div class="stat"><strong>RSA-2048</strong><span data-i18n="stSig">подпись v1 + v2</span></div>
+        <div class="stat"><strong>∞</strong><span data-i18n="stInf">проектов и версий</span></div>
+        <div class="stat"><strong>API 24–34</strong><span data-i18n="stSdk">Android 7–16+</span></div>
+      </div>
+
+      <div class="cta-row">
+        <a class="ui-btn primary" id="dlWinSetup" href="https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForgeSetup.exe">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span id="dlWinTxt">Скачать для Windows (.exe)</span>
+        </a>
+        <a class="ui-btn android" id="dlAndroidApk" href="https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.apk">
+          <svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 17h4"/></svg>
+          <span id="dlApkTxt">Скачать для Android (.apk)</span>
+        </a>
+        <a class="ui-btn" id="dlPortable" href="https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.exe">
+          <span data-i18n="portableBtn">Portable .exe</span>
+        </a>
+      </div>
+
+      <div class="hash-meta num">
+        <div class="hash-line"><span id="winMeta">ApkForgeSetup.exe · 484 KB</span><code id="winSha">SHA-256: 8211e3ae...</code></div>
+        <div class="hash-line"><span id="apkMeta">ApkForge.apk · 145 KB</span><code id="apkSha">SHA-256: f899f6cb...</code></div>
+      </div>
+    </div>
+
+    <div id="demoWrap">
+      <div class="showcase-tabs">
+        <button class="active" data-show="demo" data-i18n="tabDemo">Интерактивное демо</button>
+        <button data-show="shot" data-i18n="tabShot">Живой скриншот</button>
+      </div>
+
+      <div class="demo-win" id="demoWin">
+        <div class="demo-hdr">
+          <div class="demo-title">
+            <span>ApkForge</span>
+            <span class="demo-badge num" id="demoHdrBadge">Neon Clicker · v1.0</span>
+          </div>
+          <div class="win-circles">
+            <button class="gc min" type="button" title="Minimize" aria-label="Minimize">
+              <svg viewBox="0 0 12 12"><path d="M 2.5,6 L 9.5,6"/></svg>
+            </button>
+            <button class="gc max" type="button" title="Maximize" aria-label="Maximize">
+              <svg viewBox="0 0 12 12"><path d="M 2.6,6.6 L 2.6,9.4 L 5.4,9.4 M 6.6,2.6 L 9.4,2.6 L 9.4,5.4"/></svg>
+            </button>
+            <button class="gc cls" type="button" title="Close" aria-label="Close">
+              <svg viewBox="0 0 12 12"><path d="M 3.2,3.2 L 8.8,8.8 M 8.8,3.2 L 3.2,8.8"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="demo-body">
+          <div class="demo-row">
+            <div class="demo-field">
+              <label data-i18n="dName">Название приложения</label>
+              <input id="demoAppName" type="text" value="Neon Clicker" />
+            </div>
+            <div class="demo-field">
+              <label>Package ID</label>
+              <input id="demoPkg" type="text" value="com.master202p.neonclicker" />
+            </div>
+          </div>
+          <div class="demo-row">
+            <div class="demo-field">
+              <label data-i18n="dVer">Версия (X.Y)</label>
+              <input id="demoVer" class="num" type="text" value="1.0" readonly />
+            </div>
+            <div class="demo-field">
+              <label>Version Code</label>
+              <input id="demoCode" class="num" type="text" value="1" readonly />
+            </div>
+          </div>
+          <div class="demo-actions">
+            <button class="ui-btn primary sm" id="demoBuildBtn" type="button" data-i18n="dBuild">Собрать APK</button>
+            <button class="ui-btn sm" id="demoBumpBtn" type="button" data-i18n="dBump">+0.1 Обновить версию</button>
+            <button class="ui-btn sm" id="demoMajorBtn" type="button">+1.0</button>
+          </div>
+          <div class="demo-log num" id="demoLog"></div>
+        </div>
+      </div>
+
+      <div class="shot-wrap" id="shotWrap">
+        <img id="shotImg" src="assets/preview-app.png" alt="ApkForge Windows preview" />
+        <div class="shot-bar">
+          <button class="ui-btn sm" id="shotBuildBtn" type="button" data-i18n="shotBuild">Сборка и версии</button>
+          <button class="ui-btn sm" id="shotCodeBtn" type="button" data-i18n="shotCode">Редактор кода</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3x2 Features -->
+  <section class="block" id="features">
+    <div class="sec-head">
+      <h2 data-i18n="featTitle">Что внутри ApkForge</h2>
+      <p data-i18n="featSub">Честные технические характеристики без скрытых подписок и ограничений.</p>
+    </div>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <div class="feat-ic"><svg viewBox="0 0 24 24"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg></div>
+        <h3 data-i18n="f1t">Безлимитные проекты офлайн</h3>
+        <p data-i18n="f1d">Никаких серверов, лимитов сборок и водяных знаков. Все проекты и файлы www/ хранятся локально на вашем ПК или телефоне.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-ic"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></div>
+        <h3 data-i18n="f2t">Обновление версий поверх APK</h3>
+        <p data-i18n="f2d">У каждого проекта свой постоянный RSA-2048 ключ и Package ID. Поднимите версию (+0.1 / +1.0) и пересоберите — Android обновит приложение без сброса данных.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-ic"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="10" rx="2"/><rect x="15" y="9" width="7" height="12" rx="1.5"/><path d="M6 18h5"/></svg></div>
+        <h3 data-i18n="f3t">Windows .exe + Android .apk</h3>
+        <p data-i18n="f3d">Работайте за компьютером или прямо на телефоне. Архив .apkforge.zip переносит код, иконку, настройки и ключ подписи между платформами.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-ic"><svg viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-5-8-2 10"/></svg></div>
+        <h3 data-i18n="f4t">HTML, папки, ZIP и URL-режим</h3>
+        <p data-i18n="f4d">Виртуальный локальный HTTPS-origin внутри WebView позволяет ES-модулям, fetch(), Canvas и localStorage работать офлайн без CORS-ошибок.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-ic"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3 data-i18n="f5t">Настоящая подпись v1 + v2</h3>
+        <p data-i18n="f5d">Прямой бинарный патчер AndroidManifest.xml (AXML), выравнивание resources.arsc по 4 байта и подпись APK Signature Scheme v1 + v2 (проверено Google apksigner).</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
+        <h3 data-i18n="f6t">Студия иконки и нативный мост</h3>
+        <p data-i18n="f6d">Загрузка PNG/JPG или генератор иконки сразу в 5 плотностей mipmap. Внутри HTML доступен мост window.ApkForge (вибрация, уведомления, шаринг, версия).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Smart Installer & SHA-256 -->
+  <section class="block" id="safety">
+    <div class="sec-head">
+      <h2 data-i18n="safeTitle">Умный установщик без прав администратора</h2>
+      <p data-i18n="safeSub">Запись через временный .part, проверка SHA-256 и принцип fail-safe: любые ваши файлы и подпапки неприкосновенны.</p>
+    </div>
+    <div class="safe-grid">
+      <div class="safe-box">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:16px;" data-i18n="safeCardH">Как проходит установка и обновление</h3>
+          <p style="margin:0 0 14px;font-size:13.5px;line-height:1.6;color:var(--muted);" data-i18n="safeCardP">
+            ApkForgeSetup.exe ставится в %LOCALAPPDATA%\ApkForge без запроса UAC. Перед заменой файл записывается во временный .apkforge.part и сверяется по SHA-256. Неизвестные файлы, медиа, документы, ваши HTML-проекты и собранные APK никогда не удаляются.
+          </p>
+        </div>
+        <div class="cta-row" style="margin:0;">
+          <button class="ui-btn sm" id="btnReplayScan" type="button" data-i18n="replayScan">Запустить симуляцию ревизии</button>
+        </div>
+      </div>
+      <div class="safe-box">
+        <div style="font-size:12px;font-weight:700;color:var(--muted);" data-i18n="scanCap">Ревизия папки установки</div>
+        <div class="scan-list" id="scanList">
+          <div class="scan-row" data-kind="keep"><span>ApkForge.exe</span><span class="scan-tag ok">SHA-256 OK</span></div>
+          <div class="scan-row" data-kind="keep"><span>MyProjects/my_game.apk</span><span class="scan-tag ok" data-i18n="stKeep">Защищён</span></div>
+          <div class="scan-row" data-kind="keep"><span>index.html · photo.jpg</span><span class="scan-tag ok" data-i18n="stKeep">Защищён</span></div>
+          <div class="scan-row" data-kind="clean"><span>ApkForge.exe.old</span><span class="scan-tag warn" data-i18n="stClean">Устаревший → удалён</span></div>
+        </div>
+        <div style="font-size:12px;color:var(--dim);" id="scanFooter" data-i18n="scanDone">Личные файлы: 100% сохранены · Бинарники проверены по SHA-256</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Editorial Master-Detail Devlog (#vlog) -->
+  <section class="block" id="vlog">
+    <div class="sec-head">
+      <h2 data-i18n="vlogTitle">Журнал обновлений</h2>
+      <p data-i18n="vlogSub">Единая версия X.Y из файла VERSION — история всех выпусков Windows и Android.</p>
+    </div>
+    <div class="ed-vlog">
+      <aside class="ed-nav">
+        <div class="ed-nav-hdr">
+          <span data-i18n="vlogMenu">Обновления</span>
+          <span class="num" id="vlogCount">1 версия</span>
+        </div>
+        <div id="vlogNavList"></div>
+      </aside>
+      <article class="ed-article" id="vlogArticle"></article>
+    </div>
+  </section>
+
+  <footer>
+    <span>© 2026 Master202p · ApkForge</span>
+    <div style="display:flex;gap:16px;">
+      <a href="https://github.com/Master202p-dev/ApkForge" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Master202p-dev/ApkForge/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="manifest.json" target="_blank" rel="noopener">manifest.json</a>
+    </div>
+  </footer>
+</main>
+
+<script>
+const FALLBACK_MANIFEST = {
+  app: "ApkForge",
+  version: "1.0",
+  released: "2026-12-28",
+  siteUrl: "https://Master202p-dev.github.io/ApkForge/",
+  repoUrl: "https://github.com/Master202p-dev/ApkForge",
+  installerUrl: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForgeSetup.exe",
+  installerSize: 514560,
+  installerSha256: "eb89c9b749f90fc8fecc110322233a67744fda257e3b3bec66ab381f874490dd",
+  androidApkUrl: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.apk",
+  androidApkSize: 156669,
+  androidApkSha256: "8c6d2e78a6710e26831f4ff2e658f7b8d3f9facafadf14a52f9509578e59768c",
+  files: [{ name: "ApkForge.exe", size: 351744, sha256: "b3eb6901c868e3842e0ddccef3cb66f194244434bb5d2177d90b3c47855ad489", url: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.exe" }]
+};
+
+const FALLBACK_CHANGELOG = [
+  {
+    version: "1.0",
+    date: "2026-12-28",
+    latest: true,
+    title: "Первый релиз ApkForge для Windows и Android",
+    title_en: "Initial release of ApkForge for Windows and Android",
+    summary: "Безлимитный офлайн-конструктор HTML в APK теперь доступен сразу на двух платформах — как нативное приложение для Windows (.exe) и мобильная студия для телефонов Android (.apk). Все проекты сохраняются локально вместе с постоянным ключом подписи для бесшовных обновлений.",
+    summary_en: "Unlimited offline HTML-to-APK builder arrives on two platforms at once — a native Windows desktop app (.exe) and a full Android phone studio (.apk). Projects stay saved locally with persistent signing keys for seamless in-place updates.",
+    highlights: [
+      { type: "new", text: "Две нативные версии в одном релизе: Windows-студия ApkForge.exe + умный установщик ApkForgeSetup.exe и мобильное приложение ApkForge.apk для сборки и установки APK прямо с телефона", text_en: "Two native platforms in one release: Windows studio ApkForge.exe + smart installer ApkForgeSetup.exe, plus mobile ApkForge.apk to compile and install APKs directly on Android phones" },
+      { type: "new", text: "Бесконечное число проектов и сборок полностью офлайн: многофайловые веб-проекты (HTML, CSS, JS, медиа, папки, ZIP), режим веб-ссылки (URL) с офлайн-заглушкой и живой мобильный предпросмотр", text_en: "Unlimited projects and builds 100% offline: multi-file web projects (HTML, CSS, JS, assets, folders, ZIP), URL wrapper mode with offline fallback, and live mobile preview" },
+      { type: "new", text: "Смена версий и пересборка обновлений: постоянный RSA-2048 ключ и стабильный Package ID на каждый проект, быстрый шаг +0.1 (с автопереходом 1.9 → 2.0) и +1.0 с автоинкрементом Version Code", text_en: "Seamless versioning and rebuild updates: dedicated persistent RSA-2048 key and stable Package ID per project, one-click +0.1 (auto 1.9 → 2.0 rollover) and +1.0 bumps with Version Code increment" },
+      { type: "new", text: "Движок прямой компиляции APK: бинарный патчер AndroidManifest.xml (AXML с поддержкой кириллицы и разрешений), генератор всех 5 плотностей иконок mipmap, выравнивание ZIP по 4 байта и подпись APK Signature Scheme v1 + v2", text_en: "Native offline APK engine: binary AndroidManifest.xml (AXML) patcher with Unicode & dynamic permissions, 5-density mipmap icon generator, 4-byte aligned ZIP builder, and APK Signature Scheme v1 + v2 signing" },
+      { type: "new", text: "Переносимые архивы проектов (.apkforge.zip) с сохранением ключа подписи между Windows и Android, а также студия иконки и нативный JS-мост window.ApkForge (вибрация, уведомления, шаринг, версия)", text_en: "Portable project archives (.apkforge.zip) preserving signing keys between Windows and Android, built-in Icon Studio, and native window.ApkForge JS bridge (haptics, toasts, sharing, version info)" },
+      { type: "perf", text: "Нативное перетаскивание 1:1 (DragMove), GPU-эффект воронки Funnel Warp на открытие и сворачивание, векторные кнопки Glass Circles (28×28 px) справа и 5-фазный пружинный отклик с Pointer Spotlight", text_en: "Zero-lag 1:1 native window dragging (DragMove), GPU Funnel Warp transitions on open and minimize, right-aligned 28×28 px vector Glass Circles, and 5-phase spring buttons with Pointer Spotlight" },
+      { type: "new", text: "Добровольная анонимная диагностика и отчёты о вылетах (строгий Opt-In, по умолчанию выключено): двойная очистка личных данных, предпросмотр отправляемого JSON и мгновенная очистка очереди при выключении", text_en: "Optional anonymous diagnostics and crash reports (strict Opt-In, disabled by default): double PII scrubbing, live JSON preview in Settings, and instant queue cleanup on opt-out" }
+    ]
+  }
+];
+
+const I18N = {
+  ru: {
+    navFeatures:'Возможности', navSafety:'Установщик', navVlog:'Обновления',
+    eyebrow:'∞ Безлимит · Windows .exe + Android .apk',
+    heroTitle:'Конструктор HTML в APK без ограничений и облака',
+    heroLead:'Собирайте и подписывайте реальные Android-приложения из HTML, CSS, JS, папок, ZIP и сайтов полностью локально. Проекты сохраняются с постоянным ключом RSA-2048 — поднимайте версию и пересобирайте обновления поверх установленного приложения без потери данных.',
+    stSpeedVal:'~25 мс', stSpeed:'сборка APK', stSig:'подпись v1 + v2', stInf:'проектов и версий', stSdk:'Android 7–16+',
+    dlWin:'Скачать для Windows (.exe)', dlApk:'Скачать для Android (.apk)', portableBtn:'Portable .exe',
+    tabDemo:'Интерактивное демо', tabShot:'Живой скриншот',
+    dName:'Название приложения', dVer:'Версия (X.Y)', dBuild:'Собрать APK', dBump:'+0.1 Обновить версию',
+    shotBuild:'Сборка и версии', shotCode:'Редактор кода',
+    featTitle:'Что внутри ApkForge', featSub:'Честные технические характеристики без скрытых подписок и ограничений.',
+    f1t:'Безлимитные проекты офлайн', f1d:'Никаких серверов, лимитов сборок и водяных знаков. Все проекты и файлы www/ хранятся локально на вашем ПК или телефоне.',
+    f2t:'Обновление версий поверх APK', f2d:'У каждого проекта свой постоянный RSA-2048 ключ и Package ID. Поднимите версию (+0.1 / +1.0) и пересоберите — Android обновит приложение без сброса данных.',
+    f3t:'Windows .exe + Android .apk', f3d:'Работайте за компьютером или прямо на телефоне. Архив .apkforge.zip переносит код, иконку, настройки и ключ подписи между платформами.',
+    f4t:'HTML, папки, ZIP и URL-режим', f4d:'Виртуальный локальный HTTPS-origin внутри WebView позволяет ES-модулям, fetch(), Canvas и localStorage работать офлайн без CORS-ошибок.',
+    f5t:'Настоящая подпись v1 + v2', f5d:'Прямой бинарный патчер AndroidManifest.xml (AXML), выравнивание resources.arsc по 4 байта и подпись APK Signature Scheme v1 + v2 (проверено Google apksigner).',
+    f6t:'Студия иконки и нативный мост', f6d:'Загрузка PNG/JPG или генератор иконки сразу в 5 плотностей mipmap. Внутри HTML доступен мост window.ApkForge (вибрация, уведомления, шаринг, версия).',
+    safeTitle:'Умный установщик без прав администратора', safeSub:'Запись через временный .part, проверка SHA-256 и принцип fail-safe: любые ваши файлы и подпапки неприкосновенны.',
+    safeCardH:'Как проходит установка и обновление', safeCardP:'ApkForgeSetup.exe ставится в %LOCALAPPDATA%\\ApkForge без запроса UAC. Перед заменой файл записывается во временный .apkforge.part и сверяется по SHA-256. Неизвестные файлы, медиа, документы, ваши HTML-проекты и собранные APK никогда не удаляются.',
+    replayScan:'Запустить симуляцию ревизии', scanCap:'Ревизия папки установки', stKeep:'Защищён', stClean:'Устаревший → удалён',
+    scanDone:'Личные файлы: 100% сохранены · Бинарники проверены по SHA-256',
+    vlogTitle:'Журнал обновлений', vlogSub:'Единая версия X.Y из файла VERSION — история всех выпусков Windows и Android.', vlogMenu:'Обновления',
+    dlVerWin:'Скачать Windows v', dlVerApk:'Android APK', ghRelease:'GitHub Release', newer:'← Новее', older:'Старше →'
+  },
+  en: {
+    navFeatures:'Features', navSafety:'Installer', navVlog:'Updates',
+    eyebrow:'∞ Unlimited · Windows .exe + Android .apk',
+    heroTitle:'Unlimited offline HTML-to-APK builder',
+    heroLead:'Compile and sign real Android apps from HTML, CSS, JS, folders, ZIP archives, or websites 100% locally. Every saved project keeps its own RSA-2048 signing key so higher-version rebuilds update existing installs cleanly without losing app data.',
+    stSpeedVal:'~25 ms', stSpeed:'APK compile', stSig:'v1 + v2 signed', stInf:'projects & builds', stSdk:'Android 7–16+',
+    dlWin:'Download for Windows (.exe)', dlApk:'Download for Android (.apk)', portableBtn:'Portable .exe',
+    tabDemo:'Interactive Demo', tabShot:'Live Screenshot',
+    dName:'App Name', dVer:'Version (X.Y)', dBuild:'Build APK', dBump:'+0.1 Bump Version',
+    shotBuild:'Build & Versions', shotCode:'Code Editor',
+    featTitle:'Inside ApkForge', featSub:'Verifiable engineering specs with zero paywalls, quotas, or cloud lock-in.',
+    f1t:'Unlimited Offline Projects', f1d:'No servers, no build quotas, no watermarks. Every project and its www/ web assets live directly on your PC or phone.',
+    f2t:'In-Place APK Version Updates', f2d:'Each project keeps a dedicated RSA-2048 signing key and Package ID. Bump version (+0.1 / +1.0) and rebuild to update installed apps without wiping user data.',
+    f3t:'Windows .exe + Android .apk', f3d:'Build on desktop or right on your phone. Portable .apkforge.zip archives transfer code, icons, config, and signing keys across platforms.',
+    f4t:'HTML, Folders, ZIP & URL Mode', f4d:'A virtual local HTTPS origin inside WebView lets ES modules, fetch(), Canvas, and localStorage run offline without file:// CORS failures.',
+    f5t:'Genuine v1 + v2 Signing', f5d:'Binary AndroidManifest.xml (AXML) patcher, 4-byte aligned resources.arsc, and APK Signature Scheme v1 + v2 verified by official Google apksigner.',
+    f6t:'Icon Studio & Native Bridge', f6d:'Upload PNG/JPG or generate gradient icons into all 5 mipmap densities. Built-in window.ApkForge JS bridge exposes haptics, toasts, sharing, and version info.',
+    safeTitle:'Smart Zero-UAC Installer', safeSub:'Atomic .part writes, SHA-256 verification, and fail-safe protection: personal files and subfolders are never deleted.',
+    safeCardH:'How install and updates work', safeCardP:'ApkForgeSetup.exe installs to %LOCALAPPDATA%\\ApkForge without administrator elevation. Binaries write to .apkforge.part and verify against SHA-256 before replacing. Unknown files, media, documents, HTML projects, and APKs are strictly protected.',
+    replayScan:'Replay Safety Scan', scanCap:'Install Folder Audit', stKeep:'Protected', stClean:'Obsolete → removed',
+    scanDone:'Personal files: 100% preserved · Binaries verified via SHA-256',
+    vlogTitle:'Release Journal', vlogSub:'Single X.Y version from VERSION — complete release log for Windows and Android.', vlogMenu:'Updates',
+    dlVerWin:'Download Windows v', dlVerApk:'Android APK', ghRelease:'GitHub Release', newer:'← Newer', older:'Older →'
+  }
+};
+
+let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ru';
+let theme = 'dark';
+let manifest = FALLBACK_MANIFEST;
+let changelog = FALLBACK_CHANGELOG;
+let selectedIdx = 0;
+let shotView = 'build';
+let demoVer = '1.0', demoCode = 1;
+let scanTimers = [];
+
+const $ = id => document.getElementById(id);
+function fmtKB(bytes){ return Math.round(bytes / 1024) + ' KB'; }
+function ruPlural(n, f1, f2, f5){
+  const m100 = Math.abs(n) % 100, m10 = m100 % 10;
+  if (m100 >= 11 && m100 <= 19) return f5;
+  if (m10 === 1) return f1;
+  if (m10 >= 2 && m10 <= 4) return f2;
+  return f5;
+}
+function groupHighlights(highlights, l){
+  const order = [
+    ['new',  l === 'en' ? 'New'      : 'Новое'],
+    ['perf', l === 'en' ? 'Improved' : 'Улучшено'],
+    ['fix',  l === 'en' ? 'Fixed'    : 'Исправлено']
+  ];
+  return order.map(([type, label]) => ({
+    label,
+    items: (highlights || []).filter(h => (h.type || 'new') === type).map(h => (l === 'en' && h.text_en) ? h.text_en : h.text)
+  })).filter(g => g.items.length > 0);
+}
+function bumpXY(cur, major){
+  let [maj, min] = cur.split('.').map(n => parseInt(n, 10) || 0);
+  if (major) { maj++; min = 0; }
+  else { if (min >= 9) { maj++; min = 0; } else min++; }
+  return maj + '.' + min;
+}
+function esc(s){ return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function applyManifest(){
+  $('navVer').textContent = 'v' + manifest.version;
+  $('dlWinSetup').href = manifest.installerUrl;
+  $('dlAndroidApk').href = manifest.androidApkUrl;
+  if (manifest.files && manifest.files[0]) $('dlPortable').href = manifest.files[0].url;
+  $('winMeta').textContent = `ApkForgeSetup.exe · v${manifest.version} · ${fmtKB(manifest.installerSize)}`;
+  $('winSha').textContent = 'SHA-256: ' + (manifest.installerSha256 || '').slice(0, 24) + '…';
+  $('apkMeta').textContent = `ApkForge.apk · v${manifest.version} · ${fmtKB(manifest.androidApkSize)}`;
+  $('apkSha').textContent = 'SHA-256: ' + (manifest.androidApkSha256 || '').slice(0, 24) + '…';
+}
+
+function applyI18n(){
+  document.documentElement.lang = lang;
+  document.documentElement.setAttribute('data-theme', theme);
+  $('langSeg').classList.toggle('is-en', lang === 'en');
+  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (I18N[lang][k]) el.textContent = I18N[lang][k];
+  });
+  $('dlWinTxt').textContent = I18N[lang].dlWin;
+  $('dlApkTxt').textContent = I18N[lang].dlApk;
+  updateShotSrc();
+  renderVlog();
+}
+
+function updateShotSrc(){
+  if (shotView === 'code') { $('shotImg').src = 'assets/preview-code.png'; return; }
+  if (theme === 'light') $('shotImg').src = 'assets/preview-app-light.png';
+  else $('shotImg').src = lang === 'en' ? 'assets/preview-app-en.png' : 'assets/preview-app.png';
+}
+
+function renderDemoLog(built){
+  const name = $('demoAppName').value.trim() || 'App';
+  const pkg = $('demoPkg').value.trim() || 'com.apkforge.app';
+  $('demoHdrBadge').textContent = `${name} · v${demoVer}`;
+  $('demoVer').value = demoVer;
+  $('demoCode').value = demoCode;
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'app';
+  if (!built) {
+    $('demoLog').textContent = lang === 'en'
+      ? `Ready: ${pkg} (v${demoVer}, code ${demoCode})\nPersistent RSA-2048 key attached — click "Build APK" or "+0.1 Bump Version".`
+      : `Готов к сборке: ${pkg} (v${demoVer}, code ${demoCode})\nПостоянный ключ RSA-2048 привязан — нажмите «Собрать APK» или «+0.1 Обновить версию».`;
+    return;
+  }
+  const ms = 21 + Math.floor(Math.random() * 14);
+  $('demoLog').textContent =
+    `1/6 Loaded Android runtime shell (API 24-34)\n` +
+    `2/6 Patched AndroidManifest.xml (${pkg} v${demoVer} #${demoCode})\n` +
+    `3/6 Generated mipmap icons (mdpi..xxxhdpi) & bundled assets/www/\n` +
+    `4/6 Signed APK Signature Scheme v1 + v2 (RSA-2048 SHA-256)\n` +
+    `✓ ${slug}-v${demoVer}-c${demoCode}.apk (87.1 KB) · ${ms} ms`;
+}
+
+function renderVlog(){
+  const n = changelog.length;
+  $('vlogCount').textContent = lang === 'en'
+    ? (n === 1 ? '1 release' : n + ' releases')
+    : (n + ' ' + ruPlural(n, 'версия', 'версии', 'версий'));
+
+  const nav = $('vlogNavList');
+  nav.innerHTML = '';
+  changelog.forEach((rel, idx) => {
+    const b = document.createElement('button');
+    b.className = 'ed-ver-btn num' + (idx === selectedIdx ? ' active' : '');
+    b.innerHTML = `<span>v${esc(rel.version)}</span><span class="ed-dot"></span>`;
+    b.onclick = () => { selectedIdx = idx; history.replaceState(null, '', '#v' + rel.version); renderVlog(); };
+    nav.appendChild(b);
+  });
+
+  const rel = changelog[selectedIdx] || changelog[0];
+  if (!rel) return;
+  const title = (lang === 'en' && rel.title_en) ? rel.title_en : rel.title;
+  const summary = (lang === 'en' && rel.summary_en) ? rel.summary_en : rel.summary;
+  const groups = groupHighlights(rel.highlights, lang);
+
+  let html = `<div class="ed-meta num">v${esc(rel.version)} · ${esc(rel.date)}</div>`;
+  html += `<h3 class="ed-title">${esc(title)}</h3>`;
+  html += `<p class="ed-summary">${esc(summary)}</p>`;
+  groups.forEach(g => {
+    html += `<div class="ed-group"><h4 class="ed-group-h">${esc(g.label)}</h4><ul class="ed-group-list">`;
+    g.items.forEach(it => { html += `<li>${esc(it)}</li>`; });
+    html += `</ul></div>`;
+  });
+  const winUrl = `https://github.com/Master202p-dev/ApkForge/releases/download/v${rel.version}/ApkForgeSetup.exe`;
+  const apkUrl = `https://github.com/Master202p-dev/ApkForge/releases/download/v${rel.version}/ApkForge.apk`;
+  const ghUrl = `https://github.com/Master202p-dev/ApkForge/releases/tag/v${rel.version}`;
+
+  html += `<div class="ed-foot"><div class="ed-foot-left">` +
+    `<a class="ui-btn sm" href="${winUrl}">${I18N[lang].dlVerWin}${esc(rel.version)}</a>` +
+    `<a class="ui-btn sm" href="${apkUrl}">${I18N[lang].dlVerApk}</a>` +
+    `<a class="quiet-link" href="${ghUrl}" target="_blank" rel="noopener">${I18N[lang].ghRelease}</a>` +
+    `</div><div class="ed-pager">` +
+    (selectedIdx > 0 ? `<button class="ui-btn sm" id="vlogPrev" type="button">${I18N[lang].newer}</button>` : '') +
+    (selectedIdx < changelog.length - 1 ? `<button class="ui-btn sm" id="vlogNext" type="button">${I18N[lang].older}</button>` : '') +
+    `</div></div>`;
+
+  $('vlogArticle').innerHTML = html;
+  const prev = $('vlogPrev'), next = $('vlogNext');
+  if (prev) prev.onclick = () => { selectedIdx--; renderVlog(); };
+  if (next) next.onclick = () => { selectedIdx++; renderVlog(); };
+}
+
+function replayScan(){
+  scanTimers.forEach(clearTimeout);
+  scanTimers = [];
+  const rows = document.querySelectorAll('#scanList .scan-row');
+  rows.forEach(r => r.classList.remove('done', 'keep', 'clean'));
+  rows.forEach((r, i) => {
+    const tm = setTimeout(() => {
+      r.classList.add('done', r.dataset.kind);
+    }, 180 + i * 240);
+    scanTimers.push(tm);
+  });
+}
+
+// Pointer Spotlight tracking for all .ui-btn
+document.addEventListener('pointermove', e => {
+  const b = e.target.closest('.ui-btn');
+  if (!b) return;
+  const r = b.getBoundingClientRect();
+  b.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  b.style.setProperty('--my', (e.clientY - r.top) + 'px');
+});
+
+// Subtle safe 3D tilt on demo window (always resets over buttons/inputs!)
+const demoWrap = $('demoWrap'), demoWin = $('demoWin');
+demoWrap.addEventListener('pointermove', e => {
+  if (e.target.closest('button, input, a') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    demoWin.style.transform = '';
+    return;
+  }
+  const r = demoWin.getBoundingClientRect();
+  const rx = ((e.clientY - r.top) / r.height - 0.5) * -3.5;
+  const ry = ((e.clientX - r.left) / r.width - 0.5) * 3.5;
+  demoWin.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+});
+demoWrap.addEventListener('pointerleave', () => { demoWin.style.transform = ''; });
+
+// Wire controls
+document.querySelectorAll('#langSeg button').forEach(b => b.onclick = () => { lang = b.dataset.lang; applyI18n(); renderDemoLog(false); });
+$('btnTheme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyI18n(); };
+document.querySelectorAll('.showcase-tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.showcase-tabs button').forEach(x => x.classList.toggle('active', x === b));
+  const isShot = b.dataset.show === 'shot';
+  $('demoWin').style.display = isShot ? 'none' : 'block';
+  $('shotWrap').style.display = isShot ? 'block' : 'none';
+});
+$('shotBuildBtn').onclick = () => { shotView = 'build'; updateShotSrc(); };
+$('shotCodeBtn').onclick = () => { shotView = 'code'; updateShotSrc(); };
+$('demoBuildBtn').onclick = () => renderDemoLog(true);
+$('demoBumpBtn').onclick = () => { demoVer = bumpXY(demoVer, false); demoCode++; renderDemoLog(true); };
+$('demoMajorBtn').onclick = () => { demoVer = bumpXY(demoVer, true); demoCode++; renderDemoLog(true); };
+$('demoAppName').oninput = () => renderDemoLog(false);
+$('btnReplayScan').onclick = replayScan;
+
+// Hash #vX.Y support + dynamic manifest/changelog load with file:// fallback
+function applyHash(){
+  const m = (location.hash || '').match(/^#v(\d+\.\d+)$/);
+  if (!m) return;
+  const idx = changelog.findIndex(c => c.version === m[1]);
+  if (idx >= 0) { selectedIdx = idx; renderVlog(); }
+}
+window.addEventListener('hashchange', applyHash);
+
+(async function boot(){
+  applyManifest();
+  applyI18n();
+  renderDemoLog(false);
+  replayScan();
+  if (location.protocol !== 'file:') {
+    try {
+      const mr = await fetch('manifest.json', { cache: 'no-store' });
+      if (mr.ok) { manifest = await mr.json(); applyManifest(); }
+    } catch {}
+    try {
+      const cr = await fetch('changelog.json', { cache: 'no-store' });
+      if (cr.ok) { changelog = await cr.json(); applyHash(); renderVlog(); }
+    } catch {}
+  } else {
+    applyHash();
+  }
+})();
+</script>
+</body>
+</html>

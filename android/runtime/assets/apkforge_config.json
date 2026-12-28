@@ -1,0 +1,18 @@
+{
+  "appName": "ApkForge App",
+  "versionName": "1.0",
+  "versionCode": 1,
+  "mode": "local",
+  "startUrl": "",
+  "entryFile": "index.html",
+  "statusBarColor": "#0B1110",
+  "navBarColor": "#0B1110",
+  "fullscreen": false,
+  "keepScreenOn": false,
+  "zoomEnabled": false,
+  "backButtonHistory": true,
+  "splashEnabled": true,
+  "splashColor": "#0B1110",
+  "splashDurationMs": 350,
+  "customUserAgent": ""
+}

@@ -1,0 +1,48 @@
+[
+  {
+    "version": "1.0",
+    "date": "2026-12-28",
+    "latest": true,
+    "title": "Первый релиз ApkForge для Windows и Android",
+    "title_en": "Initial release of ApkForge for Windows and Android",
+    "summary": "Безлимитный офлайн-конструктор HTML в APK теперь доступен сразу на двух платформах — как нативное приложение для Windows (.exe) и мобильная студия для телефонов Android (.apk). Все проекты сохраняются локально вместе с постоянным ключом подписи для бесшовных обновлений.",
+    "summary_en": "Unlimited offline HTML-to-APK builder arrives on two platforms at once — a native Windows desktop app (.exe) and a full Android phone studio (.apk). Projects stay saved locally with persistent signing keys for seamless in-place updates.",
+    "highlights": [
+      {
+        "type": "new",
+        "text": "Две нативные версии в одном релизе: Windows-студия ApkForge.exe + умный установщик ApkForgeSetup.exe и мобильное приложение ApkForge.apk для сборки и установки APK прямо с телефона",
+        "text_en": "Two native platforms in one release: Windows studio ApkForge.exe + smart installer ApkForgeSetup.exe, plus mobile ApkForge.apk to compile and install APKs directly on Android phones"
+      },
+      {
+        "type": "new",
+        "text": "Бесконечное число проектов и сборок полностью офлайн: многофайловые веб-проекты (HTML, CSS, JS, медиа, папки, ZIP), режим веб-ссылки (URL) с офлайн-заглушкой и живой мобильный предпросмотр",
+        "text_en": "Unlimited projects and builds 100% offline: multi-file web projects (HTML, CSS, JS, assets, folders, ZIP), URL wrapper mode with offline fallback, and live mobile preview"
+      },
+      {
+        "type": "new",
+        "text": "Смена версий и пересборка обновлений: постоянный RSA-2048 ключ и стабильный Package ID на каждый проект, быстрый шаг +0.1 (с автопереходом 1.9 → 2.0) и +1.0 с автоинкрементом Version Code",
+        "text_en": "Seamless versioning and rebuild updates: dedicated persistent RSA-2048 key and stable Package ID per project, one-click +0.1 (auto 1.9 → 2.0 rollover) and +1.0 bumps with Version Code increment"
+      },
+      {
+        "type": "new",
+        "text": "Движок прямой компиляции APK: бинарный патчер AndroidManifest.xml (AXML с поддержкой кириллицы и разрешений), генератор всех 5 плотностей иконок mipmap, выравнивание ZIP по 4 байта и подпись APK Signature Scheme v1 + v2",
+        "text_en": "Native offline APK engine: binary AndroidManifest.xml (AXML) patcher with Unicode & dynamic permissions, 5-density mipmap icon generator, 4-byte aligned ZIP builder, and APK Signature Scheme v1 + v2 signing"
+      },
+      {
+        "type": "new",
+        "text": "Переносимые архивы проектов (.apkforge.zip) с сохранением ключа подписи между Windows и Android, а также студия иконки и нативный JS-мост window.ApkForge (вибрация, уведомления, шаринг, версия)",
+        "text_en": "Portable project archives (.apkforge.zip) preserving signing keys between Windows and Android, built-in Icon Studio, and native window.ApkForge JS bridge (haptics, toasts, sharing, version info)"
+      },
+      {
+        "type": "perf",
+        "text": "Нативное перетаскивание 1:1 (DragMove), GPU-эффект воронки Funnel Warp на открытие и сворачивание, векторные кнопки Glass Circles (28×28 px) справа и 5-фазный пружинный отклик с Pointer Spotlight",
+        "text_en": "Zero-lag 1:1 native window dragging (DragMove), GPU Funnel Warp transitions on open and minimize, right-aligned 28×28 px vector Glass Circles, and 5-phase spring buttons with Pointer Spotlight"
+      },
+      {
+        "type": "new",
+        "text": "Добровольная анонимная диагностика и отчёты о вылетах (строгий Opt-In, по умолчанию выключено): двойная очистка личных данных, предпросмотр отправляемого JSON и мгновенная очистка очереди при выключении",
+        "text_en": "Optional anonymous diagnostics and crash reports (strict Opt-In, disabled by default): double PII scrubbing, live JSON preview in Settings, and instant queue cleanup on opt-out"
+      }
+    ]
+  }
+]
