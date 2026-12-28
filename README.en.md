@@ -26,7 +26,7 @@ Latest binaries are published in [GitHub Releases](https://github.com/Master202p
 | Platform | File | Description |
 |---|---|---|
 | **Windows 10 / 11** | `ApkForgeSetup.exe` | Smart zero-UAC installer with `SHA-256` verification, fail-safe user file protection, and `RU / EN` |
-| **Windows (Portable)** | `ApkForge.exe` | Self-contained native WPF executable (~335 KB) with embedded Android runtime |
+| **Windows (Portable)** | `ApkForge.exe` | Self-contained native WPF executable (~415 KB) with embedded Android runtime |
 | **Android 7.0 – 16+** | `ApkForge.apk` | Full mobile studio to edit, update versions, compile, and install APKs on your phone |
 
 ---
@@ -50,9 +50,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\bump-version.ps1 -Type min
 
 ## Privacy & Anonymous Diagnostics
 
-Diagnostics are **disabled by default (Opt-In)**. You may voluntarily enable them during setup or in Settings — and turn them off at any time (turning them off immediately clears the local `pending-*.json` queue and rotates the random `install_id`).
+Diagnostics are **disabled by default (Opt-In)**. On first launch (or during setup), ApkForge asks once with a real JSON preview — and you can toggle it anytime in Settings (turning it off immediately wipes `action-log.jsonl` and `pending-*.json` and rotates the random `install_id`).
 
-- **Only sent when enabled:** app version (`X.Y`), OS version, architecture, language, exception type and scrubbed stack trace, build duration, platform/mode metadata, and process memory / free disk GB.
+- **Only sent when enabled:** app version (`X.Y`), OS version, architecture, language, preview engine version (`WebView2`), active tab & mode (`local`/`url`), project/file/build counters, APK permission flags, exception type, scrubbed stack trace, and scrubbed anonymous action breadcrumbs (also sendable on demand via `/sendlogs` or `ApkForge.exe --send-logs`).
 - **Never collected or sent:** project names or source code, filenames or contents, `Package ID`, URLs, full user paths, IP address, HWID, computer name, email, or clipboard contents.
 - Full scrubbing and client code is open-source in `src/TelemetryScrubber.cs`, `src/TelemetryClient.cs`, and `android/studio/src/com/apkforge/studio/TelemetryClient.java`.
 

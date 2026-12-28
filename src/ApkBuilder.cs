@@ -139,7 +139,8 @@ namespace ApkForge
                     };
                     for (int i = 0; i < sizes.Length; i++)
                     {
-                        putEntry(paths[i], ResizeSquarePng(src, sizes[i]));
+                        string v4Path = paths[i].Replace("/ic_launcher.png", "-v4/ic_launcher.png");
+                        putEntry(entryMap.ContainsKey(v4Path) ? v4Path : paths[i], ResizeSquarePng(src, sizes[i]));
                     }
                 }
             }

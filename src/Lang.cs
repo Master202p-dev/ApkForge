@@ -31,6 +31,18 @@ namespace ApkForge
             return n + " проектов";
         }
 
+        public static string PluralFiles(int n)
+        {
+            if (string.Equals(Current, "en", StringComparison.OrdinalIgnoreCase))
+                return n == 1 ? "1 file" : (n + " files");
+            int m100 = Math.Abs(n) % 100;
+            int m10 = m100 % 10;
+            if (m100 >= 11 && m100 <= 19) return n + " файлов";
+            if (m10 == 1) return n + " файл";
+            if (m10 >= 2 && m10 <= 4) return n + " файла";
+            return n + " файлов";
+        }
+
         public static string T(string key)
         {
             Dictionary<string, string> dict = string.Equals(Current, "en", StringComparison.OrdinalIgnoreCase) ? En : Ru;
@@ -60,7 +72,13 @@ namespace ApkForge
             { "ImportFile", "Импорт файла" },
             { "ImportFolder", "Импорт папки" },
             { "ImportZip", "Импорт ZIP" },
-            { "DeleteFile", "Удалить" },
+            { "DeleteFile", "Удалить файл" },
+            { "ConfirmDeleteFile", "Удалить файл «{0}» из проекта?" },
+            { "ConfirmClearIndex", "Главный файл index.html нельзя удалить полностью. Очистить его содержимое?" },
+            { "FileDeleted", "Файл удалён" },
+            { "FileCleared", "Файл index.html очищен" },
+            { "ProjectDeleted", "Проект «{0}» удалён" },
+            { "FreshProjectName", "Новый проект" },
             { "SaveCode", "Сохранить" },
             { "Snippets", "Вставить мост:" },
             { "LinesChars", "{0} строк · {1} симв." },
@@ -97,7 +115,7 @@ namespace ApkForge
             { "SaveConfig", "Сохранить настройки проекта" },
             { "VersionUpdateCard", "Версия и пересборка (обновление приложения)" },
             { "VersionName", "Версия (например 1.0, 1.1, 2.0)" },
-            { "VersionCode", "Version Code (целое число, растёт с каждым обновлением)" },
+            { "VersionCode", "Version Code (целое, растёт при обновлении)" },
             { "BumpMinor", "+0.1 Обновить" },
             { "BumpMajor", "+1.0 Крупная" },
             { "BuildApkNow", "Собрать APK v{0}" },
@@ -112,7 +130,8 @@ namespace ApkForge
             { "PreviewHeader", "Мобильный предпросмотр проекта" },
             { "RefreshPreview", "Обновить" },
             { "RotatePreview", "Повернуть" },
-            { "OpenInBrowser", "Открыть в браузере" },
+            { "OpenInBrowser", "В браузер" },
+            { "PreviewGo", "Открыть" },
             { "SettingsTitle", "Настройки ApkForge" },
             { "LangSection", "Язык интерфейса" },
             { "ThemeSection", "Тема оформления" },
@@ -150,13 +169,39 @@ namespace ApkForge
             { "TelemetrySub", "Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных." },
             { "TelemetryWhatSent", "Что именно отправляется?" },
             { "TelemetryPreviewTitle", "Пример отправляемого JSON" },
+            { "ConsentTitle", "Анонимная диагностика (Opt-In)" },
+            { "ConsentDesc", "Разрешить ApkForge вести анонимный журнал действий и отправлять отчёты о вылетах и сборках для быстрого исправления ошибок?" },
+            { "ConsentKeepOff", "Оставить выключенным" },
+            { "ConsentSave", "Сохранить и продолжить" },
+            { "SendLogsBtn", "Отправить лог действий в Discord" },
+            { "ViewLogsBtn", "Посмотреть лог действий" },
+            { "LogsPreviewTitle", "Анонимный лог действий (JSON)" },
+            { "LogsSentOk", "Лог действий отправлен в Discord!" },
+            { "LogsSentFail", "Не удалось отправить лог (проверьте сеть)." },
+            { "LogsSending", "Отправка лога в Discord..." },
+            { "LogsCmdHint", "Команды отправки: введите /sendlogs в поиске (Enter) или запустите ApkForge.exe --send-logs" },
             { "CrashTitle", "ApkForge завершился с ошибкой" },
             { "CrashSub", "Вы можете один раз отправить очищенный отчёт разработчику (без файлов, путей и личных данных). Это не включает фоновую телеметрию." },
             { "CrashSend", "Отправить отчёт" },
             { "CrashViewJson", "Посмотреть JSON" },
             { "CrashClose", "Закрыть" },
             { "CrashSentOk", "Отчёт успешно отправлен. Спасибо!" },
-            { "CrashSentFail", "Не удалось отправить (нет сети)." }
+            { "CrashSentFail", "Не удалось отправить (нет сети)." },
+            { "BuildTargetTitle", "Что сейчас собирается в APK" },
+            { "PickProjectLabel", "Проект для конвертации в APK:" },
+            { "PickHtmlToApk", "Выбрать HTML-файл → в APK" },
+            { "PickFolderToApk", "Выбрать папку сайта → в APK" },
+            { "SourceFilesInfo", "{0} · {1} · {2}" },
+            { "SourceUrlInfo", "Веб-сайт: {0}" },
+            { "OutputApkPreview", "Выходной файл: {0}" },
+            { "SoundSection", "Звуки интерфейса" },
+            { "SoundToggle", "Мягкие тихие звуки кликов и завершения сборки" },
+            { "SoundTest", "Проверить звук" },
+            { "StageAxml", "AXML Манифест" },
+            { "StageIcons", "Иконки 5×" },
+            { "StageAssets", "HTML-файлы" },
+            { "StageZip", "ZIP Align" },
+            { "StageSign", "RSA v1+v2" }
         };
 
         private static readonly Dictionary<string, string> En = new Dictionary<string, string>
@@ -179,7 +224,13 @@ namespace ApkForge
             { "ImportFile", "Import File" },
             { "ImportFolder", "Import Folder" },
             { "ImportZip", "Import ZIP" },
-            { "DeleteFile", "Delete" },
+            { "DeleteFile", "Delete File" },
+            { "ConfirmDeleteFile", "Delete file \"{0}\" from the project?" },
+            { "ConfirmClearIndex", "Main file index.html cannot be removed completely. Clear its contents instead?" },
+            { "FileDeleted", "File deleted" },
+            { "FileCleared", "index.html cleared" },
+            { "ProjectDeleted", "Project \"{0}\" deleted" },
+            { "FreshProjectName", "New Project" },
             { "SaveCode", "Save" },
             { "Snippets", "Insert bridge:" },
             { "LinesChars", "{0} lines · {1} chars" },
@@ -231,7 +282,8 @@ namespace ApkForge
             { "PreviewHeader", "Live Mobile Preview" },
             { "RefreshPreview", "Refresh" },
             { "RotatePreview", "Rotate" },
-            { "OpenInBrowser", "Open in Browser" },
+            { "OpenInBrowser", "Browser" },
+            { "PreviewGo", "Go" },
             { "SettingsTitle", "ApkForge Settings" },
             { "LangSection", "Interface Language" },
             { "ThemeSection", "Color Theme" },
@@ -269,13 +321,39 @@ namespace ApkForge
             { "TelemetrySub", "Helps fix bugs faster. No files, URLs, user paths, or personal data." },
             { "TelemetryWhatSent", "What is sent?" },
             { "TelemetryPreviewTitle", "Sample Telemetry JSON" },
+            { "ConsentTitle", "Anonymous Diagnostics (Opt-In)" },
+            { "ConsentDesc", "Allow ApkForge to record an anonymous action log and send crash/build diagnostics to help fix bugs faster?" },
+            { "ConsentKeepOff", "Keep Disabled" },
+            { "ConsentSave", "Save & Continue" },
+            { "SendLogsBtn", "Send Action Log to Discord" },
+            { "ViewLogsBtn", "View Action Log" },
+            { "LogsPreviewTitle", "Anonymous Action Log (JSON)" },
+            { "LogsSentOk", "Action log sent to Discord!" },
+            { "LogsSentFail", "Could not send action log (check network)." },
+            { "LogsSending", "Sending action log to Discord..." },
+            { "LogsCmdHint", "Quick commands: type /sendlogs in search (Enter) or run ApkForge.exe --send-logs" },
             { "CrashTitle", "ApkForge encountered an error" },
             { "CrashSub", "You can send a one-time scrubbed crash report (no files, user paths, or personal data). This does not enable background diagnostics." },
             { "CrashSend", "Send Report" },
             { "CrashViewJson", "View JSON" },
             { "CrashClose", "Close" },
             { "CrashSentOk", "Report sent successfully. Thank you!" },
-            { "CrashSentFail", "Could not send report (offline)." }
+            { "CrashSentFail", "Could not send report (offline)." },
+            { "BuildTargetTitle", "Selected Project for APK Conversion" },
+            { "PickProjectLabel", "Project to convert into APK:" },
+            { "PickHtmlToApk", "Pick HTML File → to APK" },
+            { "PickFolderToApk", "Pick Site Folder → to APK" },
+            { "SourceFilesInfo", "{0} · {1} · {2}" },
+            { "SourceUrlInfo", "Website URL: {0}" },
+            { "OutputApkPreview", "Output APK: {0}" },
+            { "SoundSection", "Interface Sounds" },
+            { "SoundToggle", "Soft, quiet feedback sounds on clicks & build finish" },
+            { "SoundTest", "Test Sound" },
+            { "StageAxml", "AXML Manifest" },
+            { "StageIcons", "5× Icons" },
+            { "StageAssets", "HTML Assets" },
+            { "StageZip", "ZIP Align" },
+            { "StageSign", "RSA v1+v2" }
         };
     }
 }

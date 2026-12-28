@@ -258,6 +258,7 @@ namespace ApkForgeSetup
             // 3. Save user language & explicit telemetry Opt-In preference to %APPDATA%\ApkForge\settings.json
             if (progress != null) progress(88, lang == "en" ? "Saving preferences..." : "Сохранение настроек...");
             SaveUserPreferences(lang, telemetryOptIn);
+            AddInstallDirToUserPath(installDir);
 
             // 4. Shortcuts
             string exePath = System.IO.Path.Combine(installDir, "ApkForge.exe");
@@ -277,6 +278,27 @@ namespace ApkForgeSetup
             if (progress != null) progress(100, lang == "en" ? "Installation complete!" : "Установка завершена!");
         }
 
+        private static void AddInstallDirToUserPath(string installDir)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(installDir)) return;
+                string normalized = installDir.TrimEnd('\\');
+                string tmpRoot = System.IO.Path.GetTempPath().TrimEnd('\\');
+                if (normalized.StartsWith(tmpRoot, StringComparison.OrdinalIgnoreCase)) return;
+                string cur = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? "";
+                string[] parts = cur.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    if (string.Equals(parts[i].Trim().TrimEnd('\\'), normalized, StringComparison.OrdinalIgnoreCase))
+                        return;
+                }
+                string updated = string.IsNullOrEmpty(cur) ? normalized : (cur.TrimEnd(';') + ";" + normalized);
+                Environment.SetEnvironmentVariable("Path", updated, EnvironmentVariableTarget.User);
+            }
+            catch { }
+        }
+
         private static void SaveUserPreferences(string lang, bool telemetryOptIn)
         {
             try
@@ -294,6 +316,7 @@ namespace ApkForgeSetup
                 dict["lang"] = lang;
                 if (!dict.ContainsKey("theme")) dict["theme"] = "dark";
                 dict["telemetryEnabled"] = telemetryOptIn;
+                dict["telemetryPromptShown"] = true;
                 if (!dict.ContainsKey("installId") || string.IsNullOrEmpty(Convert.ToString(dict["installId"])))
                     dict["installId"] = Guid.NewGuid().ToString("N");
                 File.WriteAllText(settingsFile, jss.Serialize(dict), new UTF8Encoding(false));

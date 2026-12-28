@@ -71,6 +71,11 @@ namespace ApkForge
         private Button _btnUploadIcon, _btnGenIcon, _btnSaveConfig, _btnAutoPkg;
 
         // Build tab controls
+        private ComboBox _cbBuildProject;
+        private Button _btnPickHtmlToApk, _btnPickFolderToApk;
+        private Image _imgBuildSourceIcon;
+        private TextBlock _lblBuildSourceName, _lblBuildSourceMeta, _lblBuildOutFile, _lblBuildOutMeta;
+        private Border[] _stageChips;
         private TextBox _tbVerName, _tbVerCode;
         private TextBlock _lblVerHeroBadge, _lblBuildStatus;
         private Button _btnBumpMinor, _btnBumpMajor, _btnBuildApk, _btnBumpAndBuild;
@@ -79,17 +84,24 @@ namespace ApkForge
         private StackPanel _buildHistoryPanel;
 
         // Preview tab controls
+        private ScrollViewer _previewScroll;
         private Border _phoneFrame;
         private Border _phoneStatusBar;
+        private Border _phoneScreenSlot;
         private TextBlock _phoneStatusTitle;
-        private WebBrowser _previewBrowser;
-        private Button _btnPrevRefresh, _btnPrevRotate, _btnPrevBrowser;
+        private TextBlock _lblPreviewEngine;
+        private TextBox _tbPreviewUrl;
+        private Button _btnPrevBack, _btnPrevFwd, _btnPrevRefresh, _btnPrevGo, _btnPrevRotate, _btnPrevBrowser;
+        private PreviewHostWindow _previewHost;
+        private string _lastPreviewUrl = "";
 
         // Settings tab controls
         private Button _btnLangRu, _btnLangEn, _btnThemeDark, _btnThemeLight;
-        private Button _btnOpenProjectsDir, _btnExportZip, _btnDupPrj, _btnDelPrj, _btnCheckUpdates, _btnTelemetryPreview;
-        private CheckBox _chkTelemetryOptIn;
-        private TextBlock _lblUpdateInfo;
+        private Button _btnOpenProjectsDir, _btnExportZip, _btnDupPrj, _btnDelPrj, _btnCheckUpdates, _btnTelemetryPreview, _btnViewActionLog, _btnSendActionLog, _btnSoundTest;
+        private CheckBox _chkTelemetryOptIn, _chkSoundEnabled;
+        private TextBlock _lblUpdateInfo, _lblLogsCmdHint;
+        private bool _uiReadyForSounds;
+        private bool _consentPromptChecked;
 
         public MainWindow(ProjectManager pm, string startLangOverride, string startThemeOverride, string startTabOverride)
         {
@@ -99,14 +111,18 @@ namespace ApkForge
             if (!string.IsNullOrEmpty(startThemeOverride)) _settings.theme = startThemeOverride;
             if (!string.IsNullOrEmpty(startTabOverride)) _activeTab = startTabOverride;
             Lang.Current = _settings.lang;
+            SoundFx.Enabled = _settings.soundEnabled;
 
             Win32Helper.EnableModernWebBrowserEmulation();
 
             Title = "ApkForge";
-            Width = 1220;
-            Height = 780;
-            MinWidth = 960;
-            MinHeight = 640;
+            Width = 1240;
+            Height = 800;
+            MinWidth = 980;
+            MinHeight = 660;
+            UseLayoutRounding = true;
+            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -135,14 +151,33 @@ namespace ApkForge
             SourceInitialized += delegate { Win32Helper.ApplyRoundedCorners(this); };
             Loaded += delegate
             {
-                _funnel = new FunnelWindowAnimator(this, _rootBorder);
-                _funnel.PlayOpen(380);
+                TelemetryClient.SetContextProvider(BuildTelemetryContext);
                 RefreshProjects(_settings.lastProjectId);
                 SwitchTab(_activeTab);
+                _uiReadyForSounds = true;
+                UpdateLayout();
+                TelemetryClient.RecordAction("app_ready", true, 0, "tab=" + _activeTab + " projects=" + _projects.Count + " wv2=" + PreviewHostWindow.DetectWebView2Version());
+
+                _funnel = new FunnelWindowAnimator(this, _rootBorder);
+                _funnel.OpenCompleted += delegate
+                {
+                    SyncPreviewOverlay();
+                    if (!_consentPromptChecked)
+                    {
+                        _consentPromptChecked = true;
+                        Dispatcher.BeginInvoke(new Action(PromptTelemetryConsentIfFirstLaunch), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    }
+                };
+                _funnel.PlayOpen(380);
             };
+            LocationChanged += delegate { SyncPreviewOverlay(); };
+            SizeChanged += delegate { SyncPreviewOverlay(); };
+            StateChanged += delegate { SyncPreviewOverlay(); };
             Closing += delegate
             {
                 SaveActiveCodeSilent();
+                TelemetryClient.SaveSessionSummaryOnExit();
+                if (_previewHost != null) { _previewHost.Shutdown(); _previewHost = null; }
                 _previewServer.Dispose();
             };
         }
@@ -309,6 +344,88 @@ namespace ApkForge
     <Setter Property='Background' Value='#24F87171'/>
     <Setter Property='BorderBrush' Value='#4CF87171'/>
   </Style>
+
+  <Style x:Key='GlassComboBox' TargetType='ComboBox'>
+    <Setter Property='Foreground' Value='{DynamicResource TextBrush}'/>
+    <Setter Property='Background' Value='{DynamicResource SurfaceAltBrush}'/>
+    <Setter Property='BorderBrush' Value='{DynamicResource CardBorderBrush}'/>
+    <Setter Property='BorderThickness' Value='1'/>
+    <Setter Property='Height' Value='32'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='SnapsToDevicePixels' Value='True'/>
+    <Setter Property='ItemContainerStyle'>
+      <Setter.Value>
+        <Style TargetType='ComboBoxItem'>
+          <Setter Property='Padding' Value='10,7'/>
+          <Setter Property='Foreground' Value='{DynamicResource TextBrush}'/>
+          <Setter Property='Background' Value='Transparent'/>
+          <Setter Property='Cursor' Value='Hand'/>
+          <Setter Property='Template'>
+            <Setter.Value>
+              <ControlTemplate TargetType='ComboBoxItem'>
+                <Border x:Name='ib' CornerRadius='7' Margin='3,1' Padding='{TemplateBinding Padding}' Background='{TemplateBinding Background}'>
+                  <ContentPresenter/>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property='IsHighlighted' Value='True'>
+                    <Setter TargetName='ib' Property='Background' Value='#2810B981'/>
+                  </Trigger>
+                  <Trigger Property='IsSelected' Value='True'>
+                    <Setter TargetName='ib' Property='Background' Value='#3810B981'/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='ComboBox'>
+          <Grid>
+            <ToggleButton x:Name='tb' Focusable='False' ClickMode='Press'
+                          IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}'>
+              <ToggleButton.Template>
+                <ControlTemplate TargetType='ToggleButton'>
+                  <Border x:Name='cbBd' CornerRadius='9' Background='{DynamicResource SurfaceAltBrush}'
+                          BorderBrush='{DynamicResource CardBorderBrush}' BorderThickness='1' Padding='10,0,10,0'>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width='*'/>
+                        <ColumnDefinition Width='18'/>
+                      </Grid.ColumnDefinitions>
+                      <Path Grid.Column='1' Data='M 3,5 L 7,9 L 11,5' Stroke='{DynamicResource MutedBrush}'
+                            StrokeThickness='1.6' StrokeStartLineCap='Round' StrokeEndLineCap='Round'
+                            StrokeLineJoin='Round' HorizontalAlignment='Center' VerticalAlignment='Center' Width='14' Height='14'/>
+                    </Grid>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property='IsMouseOver' Value='True'>
+                      <Setter TargetName='cbBd' Property='BorderBrush' Value='#8034D399'/>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ContentPresenter IsHitTestVisible='False' Content='{TemplateBinding SelectionBoxItem}'
+                              ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}'
+                              Margin='10,0,28,0' VerticalAlignment='Center' HorizontalAlignment='Left'/>
+            <Popup x:Name='PART_Popup' Placement='Bottom' IsOpen='{TemplateBinding IsDropDownOpen}'
+                   AllowsTransparency='True' Focusable='False' PopupAnimation='Fade'>
+              <Border MinWidth='{TemplateBinding ActualWidth}' Margin='0,4,0,0' Padding='2,4'
+                      CornerRadius='10' Background='{DynamicResource SidebarBrush}'
+                      BorderBrush='{DynamicResource CardBorderBrush}' BorderThickness='1'>
+                <ScrollViewer MaxHeight='220' VerticalScrollBarVisibility='Auto'>
+                  <ItemsPresenter/>
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
 </ResourceDictionary>")
                 .Replace("__DPRESS__", dPress)
                 .Replace("__DHOVER__", dHover)
@@ -323,18 +440,29 @@ namespace ApkForge
 
         private void ApplyThemeBrushes(bool dark)
         {
-            Resources["BgBrush"]        = new SolidColorBrush(dark ? Color.FromRgb(11, 17, 16) : Color.FromRgb(242, 246, 244));
-            Resources["SidebarBrush"]   = new SolidColorBrush(dark ? Color.FromRgb(14, 21, 20) : Color.FromRgb(233, 240, 236));
-            Resources["SurfaceBrush"]   = new SolidColorBrush(dark ? Color.FromRgb(18, 27, 25) : Color.FromRgb(255, 255, 255));
-            Resources["SurfaceAltBrush"]= new SolidColorBrush(dark ? Color.FromRgb(23, 35, 32) : Color.FromRgb(238, 244, 241));
-            Resources["CodeBgBrush"]    = new SolidColorBrush(dark ? Color.FromRgb(9, 14, 13)  : Color.FromRgb(247, 250, 248));
-            Resources["BorderBrush"]    = new SolidColorBrush(dark ? Color.FromArgb(26, 255, 255, 255) : Color.FromArgb(26, 17, 26, 23));
+            Resources["BgBrush"]        = new SolidColorBrush(dark ? Color.FromRgb(10, 16, 15) : Color.FromRgb(241, 246, 244));
+            Resources["SidebarBrush"]   = new SolidColorBrush(dark ? Color.FromRgb(13, 21, 19) : Color.FromRgb(232, 240, 236));
+            Resources["SurfaceBrush"]   = dark
+                ? (Brush)new LinearGradientBrush(Color.FromRgb(21, 32, 29), Color.FromRgb(16, 25, 23), 90)
+                : (Brush)new LinearGradientBrush(Color.FromRgb(255, 255, 255), Color.FromRgb(248, 252, 250), 90);
+            Resources["SurfaceAltBrush"]= new SolidColorBrush(dark ? Color.FromRgb(24, 37, 34) : Color.FromRgb(236, 244, 240));
+            Resources["CodeBgBrush"]    = new SolidColorBrush(dark ? Color.FromRgb(8, 13, 12)  : Color.FromRgb(245, 249, 247));
+            Resources["BorderBrush"]    = new SolidColorBrush(dark ? Color.FromArgb(30, 255, 255, 255) : Color.FromArgb(26, 17, 26, 23));
+            Resources["CardBorderBrush"]= dark
+                ? (Brush)new LinearGradientBrush(Color.FromArgb(52, 255, 255, 255), Color.FromArgb(18, 255, 255, 255), 90)
+                : (Brush)new LinearGradientBrush(Color.FromArgb(40, 17, 26, 23), Color.FromArgb(20, 17, 26, 23), 90);
             Resources["TextBrush"]      = new SolidColorBrush(dark ? Color.FromRgb(242, 247, 245) : Color.FromRgb(17, 26, 23));
             Resources["MutedBrush"]     = new SolidColorBrush(dark ? Color.FromRgb(156, 179, 171) : Color.FromRgb(71, 94, 86));
             Resources["AccentTextBrush"]= new SolidColorBrush(dark ? Color.FromRgb(52, 211, 153) : Color.FromRgb(4, 120, 87));
-            Resources["GlassBtnBg"]     = new SolidColorBrush(dark ? Color.FromArgb(20, 255, 255, 255) : Color.FromArgb(14, 17, 26, 23));
+            Resources["GlassBtnBg"]     = new SolidColorBrush(dark ? Color.FromArgb(22, 255, 255, 255) : Color.FromArgb(14, 17, 26, 23));
             Resources["WinBtnIdleBg"]   = new SolidColorBrush(dark ? Color.FromArgb(20, 255, 255, 255) : Color.FromArgb(14, 17, 26, 23));
             Resources["WinBtnFg"]       = new SolidColorBrush(dark ? Color.FromRgb(214, 245, 247) : Color.FromRgb(30, 44, 40));
+            Resources["AmbientGlow1"]   = new RadialGradientBrush(
+                dark ? Color.FromArgb(36, 16, 185, 129) : Color.FromArgb(20, 16, 185, 129),
+                Color.FromArgb(0, 16, 185, 129));
+            Resources["AmbientGlow2"]   = new RadialGradientBrush(
+                dark ? Color.FromArgb(22, 14, 165, 233) : Color.FromArgb(12, 14, 165, 233),
+                Color.FromArgb(0, 14, 165, 233));
         }
 
         private void BuildVisualTree()
@@ -343,10 +471,20 @@ namespace ApkForge
             {
                 CornerRadius = new CornerRadius(14),
                 BorderThickness = new Thickness(1),
-                SnapsToDevicePixels = true
+                SnapsToDevicePixels = true,
+                ClipToBounds = true
             };
             _rootBorder.SetResourceReference(Border.BackgroundProperty, "BgBrush");
-            _rootBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+            _rootBorder.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+
+            Grid rootLayer = new Grid();
+            // Subtle atmospheric emerald/cyan ambient lighting behind the workspace
+            Ellipse glow1 = new Ellipse { Width = 540, Height = 540, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -200, -140, 0), IsHitTestVisible = false };
+            glow1.SetResourceReference(Shape.FillProperty, "AmbientGlow1");
+            Ellipse glow2 = new Ellipse { Width = 460, Height = 460, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(120, 0, 0, -210), IsHitTestVisible = false };
+            glow2.SetResourceReference(Shape.FillProperty, "AmbientGlow2");
+            rootLayer.Children.Add(glow1);
+            rootLayer.Children.Add(glow2);
 
             Grid outer = new Grid();
             outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
@@ -428,9 +566,9 @@ namespace ApkForge
 
             // Right-aligned Glass Circles (28x28 px: -, max, x)
             StackPanel winBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            winBtns.Children.Add(MakeGlassCircle(Color.FromRgb(254, 188, 46), Color.FromRgb(255, 213, 110), Color.FromRgb(61, 40, 0), "M 2.5,6 L 9.5,6", delegate { _funnel.AnimateMinimize(380); }));
+            winBtns.Children.Add(MakeGlassCircle(Color.FromRgb(254, 188, 46), Color.FromRgb(255, 213, 110), Color.FromRgb(61, 40, 0), "M 2.5,6 L 9.5,6", delegate { HidePreviewOverlay(); _funnel.AnimateMinimize(380); }));
             winBtns.Children.Add(MakeGlassCircle(Color.FromRgb(40, 200, 64), Color.FromRgb(92, 228, 112), Color.FromRgb(5, 51, 13), "M 2.6,6.6 L 2.6,9.4 L 5.4,9.4 M 6.6,2.6 L 9.4,2.6 L 9.4,5.4", delegate { ToggleMaximize(); }));
-            winBtns.Children.Add(MakeGlassCircle(Color.FromRgb(255, 95, 87), Color.FromRgb(255, 135, 128), Colors.White, "M 3.2,3.2 L 8.8,8.8 M 8.8,3.2 L 3.2,8.8", delegate { _funnel.AnimateClose(); }));
+            winBtns.Children.Add(MakeGlassCircle(Color.FromRgb(255, 95, 87), Color.FromRgb(255, 135, 128), Colors.White, "M 3.2,3.2 L 8.8,8.8 M 8.8,3.2 L 3.2,8.8", delegate { HidePreviewOverlay(); _funnel.AnimateClose(); }));
             Grid.SetColumn(winBtns, 2);
             hdr.Children.Add(winBtns);
 
@@ -461,19 +599,21 @@ namespace ApkForge
             rightArea.Children.Add(_viewPreview);
             rightArea.Children.Add(_viewSettings);
 
-            // Floating Toast notification
+            // Floating Toast notification (animated fade + upward glide)
             _toastBorder = new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, 8, 8),
-                Padding = new Thickness(14, 9, 14, 9),
-                CornerRadius = new CornerRadius(11),
-                Background = new SolidColorBrush(Color.FromRgb(18, 40, 34)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(120, 52, 211, 153)),
+                Padding = new Thickness(15, 10, 15, 10),
+                CornerRadius = new CornerRadius(12),
+                Background = new SolidColorBrush(Color.FromRgb(16, 38, 32)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(140, 52, 211, 153)),
                 BorderThickness = new Thickness(1),
                 Opacity = 0,
-                IsHitTestVisible = false
+                IsHitTestVisible = false,
+                RenderTransform = new TranslateTransform(0, 12),
+                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 4, Opacity = 0.35 }
             };
             _toastText = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(242, 247, 245)) };
             _toastBorder.Child = _toastText;
@@ -484,7 +624,8 @@ namespace ApkForge
 
             Grid.SetRow(body, 1);
             outer.Children.Add(body);
-            _rootBorder.Child = outer;
+            rootLayer.Children.Add(outer);
+            _rootBorder.Child = rootLayer;
             Content = _rootBorder;
 
             ApplyLocalizedTexts();
@@ -521,14 +662,33 @@ namespace ApkForge
             Button b = new Button
             {
                 Style = (Style)Resources["AliveBtn"],
-                Height = 32,
-                Padding = new Thickness(14, 0, 14, 0),
+                Height = 33,
+                Padding = new Thickness(13, 0, 13, 0),
                 Margin = new Thickness(3, 0, 3, 0),
                 FontSize = 12.8,
                 Tag = tabKey
             };
-            b.Click += delegate { SwitchTab(tabKey); };
+            b.Click += delegate { if (_uiReadyForSounds && _activeTab != tabKey) SoundFx.PlayTap(); SwitchTab(tabKey); };
             return b;
+        }
+
+        private StackPanel MakeIconLabel(string pathData, string text)
+        {
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Canvas c = new Canvas { Width = 15, Height = 15, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path p = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(pathData),
+                StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            };
+            p.SetResourceReference(Shape.StrokeProperty, "AccentTextBrush");
+            c.Children.Add(p);
+            sp.Children.Add(c);
+            sp.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            return sp;
         }
 
         private Border BuildSidebar()
@@ -577,6 +737,19 @@ namespace ApkForge
             {
                 _lblSearchPlaceholder.Visibility = string.IsNullOrEmpty(_tbSearch.Text) ? Visibility.Visible : Visibility.Collapsed;
                 RenderProjectList();
+            };
+            _tbSearch.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter)
+                {
+                    string cmd = (_tbSearch.Text ?? "").Trim().ToLowerInvariant();
+                    if (cmd == "/sendlogs" || cmd == "/logs" || cmd == "--send-logs")
+                    {
+                        _tbSearch.Text = "";
+                        SendActionLogsToDiscordFlow("cmd_sendlogs");
+                        e.Handled = true;
+                    }
+                }
             };
             searchWrap.Children.Add(_tbSearch);
             searchWrap.Children.Add(_lblSearchPlaceholder);
@@ -642,7 +815,12 @@ namespace ApkForge
             _urlPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
             _urlPanel.Children.Add(MakeMutedLabel("StartUrlLabel"));
             _tbStartUrl = MakeInputBox("https://example.com");
-            _tbStartUrl.LostFocus += delegate { if (_current != null) { _current.startUrl = _tbStartUrl.Text.Trim(); _pm.SaveProject(_current); } };
+            _tbStartUrl.TextChanged += delegate
+            {
+                if (_suppressUiEvents || _current == null) return;
+                _current.startUrl = (_tbStartUrl.Text ?? "").Trim();
+            };
+            _tbStartUrl.LostFocus += delegate { if (_current != null) { _current.startUrl = (_tbStartUrl.Text ?? "").Trim(); _pm.SaveProject(_current); } };
             _urlPanel.Children.Add(_tbStartUrl);
             mc.Children.Add(_urlPanel);
             modeCard.Child = mc;
@@ -719,6 +897,7 @@ namespace ApkForge
                 SaveActiveCodeSilent();
                 _activeWwwFile = _lbFiles.SelectedItem.ToString();
                 LoadActiveFileContent();
+                TelemetryClient.RecordAction("code_file_select", true, 0, "ext=" + SafeFileExt(_activeWwwFile));
             };
             fDock.Children.Add(_lbFiles);
             fileCard.Child = fDock;
@@ -742,7 +921,15 @@ namespace ApkForge
             AddSnippetBtn(edActions, "Vibrate", "ApkForge.vibrate(30);");
             AddSnippetBtn(edActions, "Share", "ApkForge.shareText('Share', 'Made with ApkForge');");
             _btnSaveCode = new Button { Style = (Style)Resources["PrimaryBtn"], Height = 30, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(6, 0, 0, 0) };
-            _btnSaveCode.Click += delegate { SaveActiveCodeSilent(); ShowToast(Lang.T("Saved")); };
+            _btnSaveCode.Click += delegate
+            {
+                SaveActiveCodeSilent();
+                SoundFx.PlaySave();
+                string txt = _tbCode.Text ?? "";
+                int lines = txt.Length == 0 ? 0 : txt.Split('\n').Length;
+                TelemetryClient.RecordAction("code_save", true, 0, "ext=" + SafeFileExt(_activeWwwFile) + " lines=" + lines + " via=btn");
+                ShowToast(Lang.T("Saved"));
+            };
             edActions.Children.Add(_btnSaveCode);
             edTop.Children.Add(edActions);
             edDock.Children.Add(edTop);
@@ -763,6 +950,19 @@ namespace ApkForge
             _tbCode.SetResourceReference(TextBox.BorderBrushProperty, "BorderBrush");
             _tbCode.CaretBrush = new SolidColorBrush(Color.FromRgb(52, 211, 153));
             _tbCode.TextChanged += delegate { UpdateEditorStats(); };
+            _tbCode.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    SaveActiveCodeSilent();
+                    SoundFx.PlaySave();
+                    string txt = _tbCode.Text ?? "";
+                    int lines = txt.Length == 0 ? 0 : txt.Split('\n').Length;
+                    TelemetryClient.RecordAction("code_save", true, 0, "ext=" + SafeFileExt(_activeWwwFile) + " lines=" + lines + " via=ctrl_s");
+                    ShowToast(Lang.T("Saved"));
+                    e.Handled = true;
+                }
+            };
             edDock.Children.Add(_tbCode);
             edCard.Child = edDock;
             Grid.SetColumn(edCard, 2);
@@ -790,6 +990,7 @@ namespace ApkForge
                 _tbCode.Text = _tbCode.Text.Insert(idx, snippet);
                 _tbCode.CaretIndex = idx + snippet.Length;
                 _tbCode.Focus();
+                TelemetryClient.RecordAction("snippet_insert", true, 0, label);
             };
             parent.Children.Add(b);
         }
@@ -931,7 +1132,7 @@ namespace ApkForge
             StackPanel appCol = new StackPanel();
             appCol.Children.Add(MakeSectionHeader("Appearance"));
             appCol.Children.Add(MakeMutedLabel("Orientation"));
-            _cbOrient = new ComboBox { Height = 34, Margin = new Thickness(0, 0, 0, 10), VerticalContentAlignment = VerticalAlignment.Center };
+            _cbOrient = new ComboBox { Style = (Style)Resources["GlassComboBox"], Height = 34, Margin = new Thickness(0, 0, 0, 10), VerticalContentAlignment = VerticalAlignment.Center };
             appCol.Children.Add(_cbOrient);
 
             Grid colorGrid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -1011,17 +1212,153 @@ namespace ApkForge
             return g;
         }
 
-        // --- TAB 3: BUILD & VERSION UPDATES ---
+        // --- TAB 3: BUILD & VERSION UPDATES (with clear HTML->APK Project Picker & visual pipeline!) ---
         private Grid BuildBuildView()
         {
             Grid g = new Grid { Visibility = Visibility.Collapsed };
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
+            // 1. HERO PROJECT-TO-APK PICKER CARD (immediately clarifies WHAT project/HTML is being converted to APK!)
+            Border targetCard = MakeCard(new Thickness(0, 0, 0, 12));
+            targetCard.Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 20, ShadowDepth = 4, Opacity = 0.22 };
+            StackPanel tc = new StackPanel();
+
+            DockPanel tHdr = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            TextBlock tTitle = MakeSectionHeader("BuildTargetTitle");
+            tTitle.Margin = new Thickness(0);
+            tTitle.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(tTitle, Dock.Left);
+            tHdr.Children.Add(tTitle);
+
+            StackPanel quickPickBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            _btnPickHtmlToApk = new Button { Style = (Style)Resources["AliveBtn"], Height = 30, FontSize = 12, Padding = new Thickness(11, 0, 11, 0), Margin = new Thickness(0, 0, 6, 0) };
+            _btnPickHtmlToApk.Click += delegate { PickHtmlFileToApkFlow(); };
+            _btnPickFolderToApk = new Button { Style = (Style)Resources["AliveBtn"], Height = 30, FontSize = 12, Padding = new Thickness(11, 0, 11, 0) };
+            _btnPickFolderToApk.Click += delegate { PickSiteFolderToApkFlow(); };
+            quickPickBtns.Children.Add(_btnPickHtmlToApk);
+            quickPickBtns.Children.Add(_btnPickFolderToApk);
+            tHdr.Children.Add(quickPickBtns);
+            tc.Children.Add(tHdr);
+
+            // Project Selector Dropdown + Visual HTML -> APK Flow Strip
+            Grid flowGrid = new Grid();
+            flowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
+            flowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+            flowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
+
+            // Left: Selected HTML Project Picker Box
+            Border srcBox = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(11, 10, 11, 10),
+                BorderThickness = new Thickness(1)
+            };
+            srcBox.SetResourceReference(Border.BackgroundProperty, "CodeBgBrush");
+            srcBox.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+            Grid srcInner = new Grid();
+            srcInner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+            srcInner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(11) });
+            srcInner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border srcIcWrap = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(11), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+            _imgBuildSourceIcon = new Image { Stretch = Stretch.UniformToFill };
+            srcIcWrap.Child = _imgBuildSourceIcon;
+            Grid.SetColumn(srcIcWrap, 0);
+            srcInner.Children.Add(srcIcWrap);
+
+            StackPanel srcMeta = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            _cbBuildProject = new ComboBox { Style = (Style)Resources["GlassComboBox"], Height = 32, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) };
+            _cbBuildProject.SelectionChanged += delegate
+            {
+                if (_suppressUiEvents || _cbBuildProject.SelectedItem == null) return;
+                ComboBoxItem cbi = _cbBuildProject.SelectedItem as ComboBoxItem;
+                string pid = cbi != null ? (cbi.Tag as string) : null;
+                if (!string.IsNullOrEmpty(pid) && (_current == null || _current.id != pid))
+                {
+                    foreach (ProjectData p in _projects)
+                    {
+                        if (p.id == pid)
+                        {
+                            if (_uiReadyForSounds) SoundFx.PlayTap();
+                            SelectProject(p);
+                            break;
+                        }
+                    }
+                }
+            };
+            srcMeta.Children.Add(_cbBuildProject);
+
+            _lblBuildSourceName = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
+            _lblBuildSourceMeta = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            _lblBuildSourceMeta.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            Typography.SetNumeralAlignment(_lblBuildSourceMeta, FontNumeralAlignment.Tabular);
+            srcMeta.Children.Add(_lblBuildSourceMeta);
+            Grid.SetColumn(srcMeta, 2);
+            srcInner.Children.Add(srcMeta);
+            srcBox.Child = srcInner;
+            Grid.SetColumn(srcBox, 0);
+            flowGrid.Children.Add(srcBox);
+
+            // Center: Emerald Conversion Arrow (HTML -> APK)
+            Border arrowCircle = new Border
+            {
+                Width = 32,
+                Height = 32,
+                CornerRadius = new CornerRadius(16),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(34, 16, 185, 129)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(110, 52, 211, 153)),
+                BorderThickness = new Thickness(1)
+            };
+            Canvas arrCan = new Canvas { Width = 14, Height = 14 };
+            arrCan.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 2,7 L 12,7 M 8,3 L 12,7 L 8,11"),
+                Stroke = new SolidColorBrush(Color.FromRgb(52, 211, 153)),
+                StrokeThickness = 1.8,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+            arrowCircle.Child = arrCan;
+            Grid.SetColumn(arrowCircle, 1);
+            flowGrid.Children.Add(arrowCircle);
+
+            // Right: Target Android APK Summary Box
+            Border outBox = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 10, 12, 10),
+                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromArgb(20, 16, 185, 129)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(76, 52, 211, 153))
+            };
+            StackPanel outMeta = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            _lblBuildOutFile = new TextBlock { FontSize = 13, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+            _lblBuildOutFile.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            Typography.SetNumeralAlignment(_lblBuildOutFile, FontNumeralAlignment.Tabular);
+            _lblBuildOutMeta = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            _lblBuildOutMeta.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            Typography.SetNumeralAlignment(_lblBuildOutMeta, FontNumeralAlignment.Tabular);
+            outMeta.Children.Add(_lblBuildOutFile);
+            outMeta.Children.Add(_lblBuildOutMeta);
+            outBox.Child = outMeta;
+            Grid.SetColumn(outBox, 2);
+            flowGrid.Children.Add(outBox);
+
+            tc.Children.Add(flowGrid);
+            targetCard.Child = tc;
+            Grid.SetRow(targetCard, 0);
+            g.Children.Add(targetCard);
+
+            // 2. VERSION & BUILD CONTROLS CARD
             Border verCard = MakeCard(new Thickness(0, 0, 0, 12));
             StackPanel vc = new StackPanel();
 
-            DockPanel hdrRow = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            DockPanel hdrRow = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
             TextBlock vh = MakeSectionHeader("VersionUpdateCard");
             vh.Margin = new Thickness(0);
             DockPanel.SetDock(vh, Dock.Left);
@@ -1042,7 +1379,7 @@ namespace ApkForge
             hdrRow.Children.Add(vBadge);
             vc.Children.Add(hdrRow);
 
-            Grid fields = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            Grid fields = new Grid { Margin = new Thickness(0, 0, 0, 10) };
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1073,18 +1410,42 @@ namespace ApkForge
             ctaRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
             ctaRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            _btnBuildApk = new Button { Style = (Style)Resources["PrimaryBtn"], Height = 46, FontSize = 14.5 };
+            _btnBuildApk = new Button { Style = (Style)Resources["PrimaryBtn"], Height = 44, FontSize = 14.5 };
             AttachSpotlightOnLoad(_btnBuildApk);
             _btnBuildApk.Click += delegate { StartBuildAsync(false); };
             Grid.SetColumn(_btnBuildApk, 0);
             ctaRow.Children.Add(_btnBuildApk);
 
-            _btnBumpAndBuild = new Button { Style = (Style)Resources["AliveBtn"], Height = 46, FontSize = 13.5 };
+            _btnBumpAndBuild = new Button { Style = (Style)Resources["AliveBtn"], Height = 44, FontSize = 13.5 };
             AttachSpotlightOnLoad(_btnBumpAndBuild);
             _btnBumpAndBuild.Click += delegate { StartBuildAsync(true); };
             Grid.SetColumn(_btnBumpAndBuild, 2);
             ctaRow.Children.Add(_btnBumpAndBuild);
             vc.Children.Add(ctaRow);
+
+            // 5 Animated Pipeline Stage Chips
+            WrapPanel stageRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+            string[] stageKeys = new string[] { "StageAxml", "StageIcons", "StageAssets", "StageZip", "StageSign" };
+            _stageChips = new Border[stageKeys.Length];
+            for (int i = 0; i < stageKeys.Length; i++)
+            {
+                Border chip = new Border
+                {
+                    CornerRadius = new CornerRadius(999),
+                    Padding = new Thickness(9, 3, 9, 3),
+                    Margin = new Thickness(0, 0, 6, 4),
+                    BorderThickness = new Thickness(1),
+                    Opacity = 0.55
+                };
+                chip.SetResourceReference(Border.BackgroundProperty, "CodeBgBrush");
+                chip.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                TextBlock ct = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Tag = stageKeys[i] };
+                ct.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+                chip.Child = ct;
+                _stageChips[i] = chip;
+                stageRow.Children.Add(chip);
+            }
+            vc.Children.Add(stageRow);
 
             _buildProgress = new ProgressBar
             {
@@ -1095,19 +1456,19 @@ namespace ApkForge
                 Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
                 Background = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)),
                 BorderThickness = new Thickness(0),
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 0, 0, 5)
             };
             vc.Children.Add(_buildProgress);
 
-            _lblBuildStatus = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold };
+            _lblBuildStatus = new TextBlock { FontSize = 12.2, FontWeight = FontWeights.SemiBold };
             _lblBuildStatus.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
             vc.Children.Add(_lblBuildStatus);
 
             verCard.Child = vc;
-            Grid.SetRow(verCard, 0);
+            Grid.SetRow(verCard, 1);
             g.Children.Add(verCard);
 
-            // Bottom split: Build History (1.3*) + Pipeline Log (1*)
+            // 3. Bottom split: Build History (1.35*) + Pipeline Log (1*)
             Grid bot = new Grid();
             bot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
             bot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
@@ -1138,7 +1499,7 @@ namespace ApkForge
                 TextWrapping = TextWrapping.Wrap,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 12,
+                FontSize = 11.8,
                 Padding = new Thickness(10),
                 BorderThickness = new Thickness(1)
             };
@@ -1150,12 +1511,12 @@ namespace ApkForge
             Grid.SetColumn(logCard, 2);
             bot.Children.Add(logCard);
 
-            Grid.SetRow(bot, 1);
+            Grid.SetRow(bot, 2);
             g.Children.Add(bot);
             return g;
         }
 
-        // --- TAB 4: LIVE MOBILE PREVIEW ---
+        // --- TAB 4: LIVE MOBILE PREVIEW (Real Chromium Edge WebView2 + Fallback) ---
         private Grid BuildPreviewView()
         {
             Grid g = new Grid { Visibility = Visibility.Collapsed };
@@ -1163,45 +1524,97 @@ namespace ApkForge
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             Border bar = MakeCard(new Thickness(0, 0, 0, 12));
-            DockPanel bd = new DockPanel();
+            StackPanel barStack = new StackPanel();
+
+            DockPanel bd = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            StackPanel leftHdr = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             TextBlock ph = MakeSectionHeader("PreviewHeader");
-            ph.Margin = new Thickness(0);
+            ph.Margin = new Thickness(0, 0, 10, 0);
             ph.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(ph, Dock.Left);
-            bd.Children.Add(ph);
+            leftHdr.Children.Add(ph);
+            Border engPill = new Border
+            {
+                CornerRadius = new CornerRadius(999),
+                Padding = new Thickness(8, 2, 8, 2),
+                Background = new SolidColorBrush(Color.FromArgb(26, 16, 185, 129)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(72, 52, 211, 153)),
+                BorderThickness = new Thickness(1)
+            };
+            _lblPreviewEngine = new TextBlock { Text = "Chromium WebView2", FontSize = 11, FontWeight = FontWeights.SemiBold };
+            _lblPreviewEngine.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            engPill.Child = _lblPreviewEngine;
+            leftHdr.Children.Add(engPill);
+            DockPanel.SetDock(leftHdr, Dock.Left);
+            bd.Children.Add(leftHdr);
 
             StackPanel pBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            _btnPrevRefresh = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Margin = new Thickness(0, 0, 8, 0) };
+            _btnPrevBack = new Button { Style = (Style)Resources["AliveBtn"], Content = "←", Height = 32, Width = 34, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 0) };
+            _btnPrevBack.Click += delegate { if (_previewHost != null) _previewHost.GoBack(); };
+            _btnPrevFwd = new Button { Style = (Style)Resources["AliveBtn"], Content = "→", Height = 32, Width = 34, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 0) };
+            _btnPrevFwd.Click += delegate { if (_previewHost != null) _previewHost.GoForward(); };
+            _btnPrevRefresh = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Margin = new Thickness(0, 0, 6, 0) };
             _btnPrevRefresh.Click += delegate { RefreshLivePreview(); };
-            _btnPrevRotate = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Margin = new Thickness(0, 0, 8, 0) };
+            _btnPrevRotate = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Margin = new Thickness(0, 0, 6, 0) };
             _btnPrevRotate.Click += delegate
             {
                 _previewLandscape = !_previewLandscape;
-                _phoneFrame.Width = _previewLandscape ? 640 : 350;
-                _phoneFrame.Height = _previewLandscape ? 360 : 580;
+                _phoneFrame.Width = _previewLandscape ? 640 : 368;
+                _phoneFrame.Height = _previewLandscape ? 378 : 570;
+                TelemetryClient.RecordAction("preview_rotate", true, 0, _previewLandscape ? "landscape" : "portrait");
+                Dispatcher.BeginInvoke(new Action(SyncPreviewOverlay), System.Windows.Threading.DispatcherPriority.Loaded);
             };
             _btnPrevBrowser = new Button { Style = (Style)Resources["PrimaryBtn"], Height = 32 };
             _btnPrevBrowser.Click += delegate
             {
                 SaveActiveCodeSilent();
-                if (!string.IsNullOrEmpty(_previewServer.BaseUrl))
+                TelemetryClient.RecordAction("preview_browser", true, 0, _current != null ? _current.mode : "local");
+                string url = !string.IsNullOrEmpty(_lastPreviewUrl) ? _lastPreviewUrl : _previewServer.BaseUrl;
+                if (!string.IsNullOrEmpty(url))
                 {
-                    try { Process.Start(_previewServer.BaseUrl); } catch { }
+                    try { Process.Start(url); } catch { }
                 }
             };
+            pBtns.Children.Add(_btnPrevBack);
+            pBtns.Children.Add(_btnPrevFwd);
             pBtns.Children.Add(_btnPrevRefresh);
             pBtns.Children.Add(_btnPrevRotate);
             pBtns.Children.Add(_btnPrevBrowser);
             bd.Children.Add(pBtns);
-            bar.Child = bd;
+            barStack.Children.Add(bd);
+
+            // Live URL bar (lets user preview local project OR type any website URL directly)
+            Grid urlRow = new Grid();
+            urlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            urlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            urlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _tbPreviewUrl = MakeInputBox("");
+            _tbPreviewUrl.Height = 32;
+            _tbPreviewUrl.FontFamily = new FontFamily("Consolas, Segoe UI");
+            _tbPreviewUrl.FontSize = 12.2;
+            _tbPreviewUrl.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter) { NavigatePreviewFromBar(); e.Handled = true; }
+            };
+            Grid.SetColumn(_tbPreviewUrl, 0);
+            urlRow.Children.Add(_tbPreviewUrl);
+
+            _btnPrevGo = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Padding = new Thickness(14, 0, 14, 0) };
+            _btnPrevGo.Click += delegate { NavigatePreviewFromBar(); };
+            Grid.SetColumn(_btnPrevGo, 2);
+            urlRow.Children.Add(_btnPrevGo);
+            barStack.Children.Add(urlRow);
+
+            bar.Child = barStack;
             Grid.SetRow(bar, 0);
             g.Children.Add(bar);
 
-            ScrollViewer pScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            _previewScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            _previewScroll.ScrollChanged += delegate { SyncPreviewOverlay(); };
+
             _phoneFrame = new Border
             {
-                Width = 350,
-                Height = 580,
+                Width = 368,
+                Height = 570,
                 CornerRadius = new CornerRadius(26),
                 Padding = new Thickness(10),
                 Background = new SolidColorBrush(Color.FromRgb(18, 22, 24)),
@@ -1223,12 +1636,18 @@ namespace ApkForge
             _phoneStatusBar.Child = _phoneStatusTitle;
             screen.Children.Add(_phoneStatusBar);
 
-            _previewBrowser = new WebBrowser();
-            screen.Children.Add(_previewBrowser);
+            // Pixel-locked slot where PreviewHostWindow (AllowsTransparency=False Chromium WebView2) docks
+            _phoneScreenSlot = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(11, 17, 16)),
+                CornerRadius = new CornerRadius(0, 0, 14, 14)
+            };
+            _phoneScreenSlot.LayoutUpdated += delegate { if (_activeTab == "preview") SyncPreviewOverlay(); };
+            screen.Children.Add(_phoneScreenSlot);
             _phoneFrame.Child = screen;
-            pScroll.Content = _phoneFrame;
-            Grid.SetRow(pScroll, 1);
-            g.Children.Add(pScroll);
+            _previewScroll.Content = _phoneFrame;
+            Grid.SetRow(_previewScroll, 1);
+            g.Children.Add(_previewScroll);
             return g;
         }
 
@@ -1297,6 +1716,7 @@ namespace ApkForge
             {
                 if (_current == null) return;
                 ProjectData copy = _pm.DuplicateProject(_current);
+                TelemetryClient.RecordAction("project_duplicate", true, 0, "total=" + (_projects.Count + 1));
                 RefreshProjects(copy.id);
                 ShowToast(copy.appName);
             };
@@ -1310,6 +1730,28 @@ namespace ApkForge
             storCard.Child = sc;
             sp.Children.Add(storCard);
 
+            // Soft UI Sounds Card
+            Border soundCard = MakeCard(new Thickness(0, 0, 0, 12));
+            StackPanel sndCol = new StackPanel();
+            sndCol.Children.Add(MakeSectionHeader("SoundSection"));
+            _chkSoundEnabled = MakeCheckBox("SoundToggle");
+            _chkSoundEnabled.IsChecked = _settings.soundEnabled;
+            _chkSoundEnabled.Click += delegate
+            {
+                bool on = _chkSoundEnabled.IsChecked == true;
+                SoundFx.Enabled = on;
+                _settings.soundEnabled = on;
+                _pm.SaveSettings(_settings);
+                if (on) SoundFx.PlaySave();
+                ShowToast(Lang.T("Saved"));
+            };
+            sndCol.Children.Add(_chkSoundEnabled);
+            _btnSoundTest = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+            _btnSoundTest.Click += delegate { bool prev = SoundFx.Enabled; SoundFx.Enabled = true; SoundFx.PlayBuildSuccess(); SoundFx.Enabled = prev; };
+            sndCol.Children.Add(_btnSoundTest);
+            soundCard.Child = sndCol;
+            sp.Children.Add(soundCard);
+
             // Anonymous Diagnostics (Opt-In, default OFF) Card
             Border telCard = MakeCard(new Thickness(0, 0, 0, 12));
             StackPanel telCol = new StackPanel();
@@ -1322,8 +1764,11 @@ namespace ApkForge
                 string nextId;
                 TelemetryClient.SetEnabled(on, out nextId);
                 _settings.telemetryEnabled = on;
+                _settings.telemetryPromptShown = true;
                 _settings.installId = nextId;
                 _pm.SaveSettings(_settings);
+                TelemetryClient.RecordAction("telemetry_toggle", true, 0, on ? "on" : "off");
+                if (on) TelemetryClient.TrackEventAsync("start", "opt_in_enabled", null, 0, true, TelemetryClient.CollectToolState(""));
                 ShowToast(Lang.T("Saved"));
             };
             telCol.Children.Add(_chkTelemetryOptIn);
@@ -1331,12 +1776,27 @@ namespace ApkForge
             telSub.TextWrapping = TextWrapping.Wrap;
             telSub.Margin = new Thickness(24, 2, 0, 10);
             telCol.Children.Add(telSub);
-            _btnTelemetryPreview = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, HorizontalAlignment = HorizontalAlignment.Left };
+            WrapPanel telBtns = new WrapPanel();
+            _btnTelemetryPreview = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Margin = new Thickness(0, 0, 8, 6) };
             _btnTelemetryPreview.Click += delegate
             {
                 Dialogs.ShowJsonPreviewDialog(this, Lang.T("TelemetryPreviewTitle"), TelemetryClient.BuildSampleJson(), _settings.theme != "light");
             };
-            telCol.Children.Add(_btnTelemetryPreview);
+            _btnViewActionLog = new Button { Style = (Style)Resources["AliveBtn"], Height = 32, Margin = new Thickness(0, 0, 8, 6) };
+            _btnViewActionLog.Click += delegate
+            {
+                Dialogs.ShowJsonPreviewDialog(this, Lang.T("LogsPreviewTitle"), TelemetryClient.BuildActionLogReportJson("preview_logs"), _settings.theme != "light");
+            };
+            _btnSendActionLog = new Button { Style = (Style)Resources["PrimaryBtn"], Height = 32, Margin = new Thickness(0, 0, 0, 6) };
+            _btnSendActionLog.Click += delegate { SendActionLogsToDiscordFlow("settings_send_logs"); };
+            telBtns.Children.Add(_btnTelemetryPreview);
+            telBtns.Children.Add(_btnViewActionLog);
+            telBtns.Children.Add(_btnSendActionLog);
+            telCol.Children.Add(telBtns);
+            _lblLogsCmdHint = MakeMutedLabel("LogsCmdHint");
+            _lblLogsCmdHint.TextWrapping = TextWrapping.Wrap;
+            _lblLogsCmdHint.Margin = new Thickness(0, 4, 0, 0);
+            telCol.Children.Add(_lblLogsCmdHint);
             telCard.Child = telCol;
             sp.Children.Add(telCard);
 
@@ -1368,7 +1828,14 @@ namespace ApkForge
 
         private void SwitchTab(string tab)
         {
+            string prevTab = _activeTab;
             SaveActiveCodeSilent();
+            if (_activeTab == "config" && _current != null) SaveProjectConfigFromUi(false);
+            if (_activeTab == "code" && _current != null && _tbStartUrl != null)
+            {
+                _current.startUrl = (_tbStartUrl.Text ?? "").Trim();
+                _pm.SaveProject(_current);
+            }
             _activeTab = tab;
             _viewCode.Visibility = tab == "code" ? Visibility.Visible : Visibility.Collapsed;
             _viewConfig.Visibility = tab == "config" ? Visibility.Visible : Visibility.Collapsed;
@@ -1376,13 +1843,124 @@ namespace ApkForge
             _viewPreview.Visibility = tab == "preview" ? Visibility.Visible : Visibility.Collapsed;
             _viewSettings.Visibility = tab == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
+            Grid activeGrid = tab == "code" ? _viewCode : (tab == "config" ? _viewConfig : (tab == "build" ? _viewBuild : (tab == "preview" ? _viewPreview : _viewSettings)));
+            AnimateViewIn(activeGrid);
+
             HighlightTab(_tabCode, tab == "code");
             HighlightTab(_tabConfig, tab == "config");
             HighlightTab(_tabBuild, tab == "build");
             HighlightTab(_tabPreview, tab == "preview");
 
-            if (tab == "preview") RefreshLivePreview();
+            if (tab == "preview")
+            {
+                TelemetryClient.RecordAction("preview_open", true, 0, "mode=" + (_current != null ? _current.mode : "local") + " orient=" + (_previewLandscape ? "land" : "port"));
+                RefreshLivePreview();
+                Dispatcher.BeginInvoke(new Action(SyncPreviewOverlay), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+            else
+            {
+                HidePreviewOverlay();
+            }
+            if (_uiReadyForSounds && prevTab != tab) TelemetryClient.RecordAction("tab_open", true, 0, prevTab + " -> " + tab);
             if (tab == "build") PopulateBuildTab();
+        }
+
+        private Dictionary<string, object> BuildTelemetryContext()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["tab"] = _activeTab ?? "build";
+            d["projects"] = _projects != null ? _projects.Count.ToString() : "0";
+            d["ui"] = (_settings != null ? _settings.theme : "dark") + " / snd=" + ((_settings != null && _settings.soundEnabled) ? "on" : "off");
+            if (_current != null)
+            {
+                d["mode"] = _current.mode ?? "local";
+                d["project_ver"] = "v" + (_current.versionName ?? "1.0") + "#" + _current.versionCode;
+                d["builds"] = (_current.builds != null ? _current.builds.Count : 0).ToString();
+                List<string> perms = new List<string>();
+                if (_current.permInternet) perms.Add("NET");
+                if (_current.permVibrate) perms.Add("VIB");
+                if (_current.permCamera) perms.Add("CAM");
+                if (_current.permAudio) perms.Add("MIC");
+                if (_current.permLocation) perms.Add("GPS");
+                d["perms"] = perms.Count > 0 ? string.Join(",", perms.ToArray()) : "none";
+                try
+                {
+                    List<string> wf = _pm.ListWwwFiles(_current.id);
+                    long totalBytes = 0;
+                    string root = _pm.GetWwwDir(_current.id);
+                    for (int i = 0; i < wf.Count; i++)
+                    {
+                        try { totalBytes += new FileInfo(System.IO.Path.Combine(root, wf[i].Replace('/', '\\'))).Length; } catch { }
+                    }
+                    d["www_files"] = wf.Count + "f / " + FormatBytes(totalBytes);
+                }
+                catch { }
+            }
+            return d;
+        }
+
+        private static string SafeFileExt(string relPath)
+        {
+            try
+            {
+                string ext = System.IO.Path.GetExtension(relPath ?? "");
+                return string.IsNullOrEmpty(ext) ? "none" : ext.ToLowerInvariant();
+            }
+            catch { return "none"; }
+        }
+
+        private void PromptTelemetryConsentIfFirstLaunch()
+        {
+            if (_settings.telemetryPromptShown) return;
+            HidePreviewOverlay();
+            bool accepted = Dialogs.ShowTelemetryConsentDialog(this, _settings.theme != "light");
+            string nextId;
+            TelemetryClient.SetEnabled(accepted, out nextId);
+            _settings.telemetryEnabled = accepted;
+            _settings.telemetryPromptShown = true;
+            _settings.installId = nextId;
+            _pm.SaveSettings(_settings);
+            if (_chkTelemetryOptIn != null) _chkTelemetryOptIn.IsChecked = accepted;
+            if (accepted)
+            {
+                TelemetryClient.RecordAction("consent_opt_in", true, 0, _settings.lang);
+                TelemetryClient.TrackEventAsync("start", "consent_opt_in", null, 0, true, TelemetryClient.CollectToolState(""));
+            }
+            SyncPreviewOverlay();
+        }
+
+        private void SendActionLogsToDiscordFlow(string trigger)
+        {
+            if (_btnSendActionLog != null) _btnSendActionLog.IsEnabled = false;
+            TelemetryClient.RecordAction(trigger, true, 0, _settings.telemetryEnabled ? "opt_in_on" : "manual_once");
+            ShowToast(Lang.T("LogsSending"));
+            TelemetryClient.SendActionLogAsync(trigger, delegate(bool ok)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_btnSendActionLog != null) _btnSendActionLog.IsEnabled = true;
+                    if (ok) { SoundFx.PlayBuildSuccess(); ShowToast(Lang.T("LogsSentOk")); }
+                    else { SoundFx.PlayError(); ShowToast(Lang.T("LogsSentFail")); }
+                }));
+            });
+        }
+
+        private void AnimateViewIn(UIElement elem)
+        {
+            if (elem == null || FunnelWindowAnimator.ReduceMotion) return;
+            TranslateTransform tr = elem.RenderTransform as TranslateTransform;
+            if (tr == null)
+            {
+                tr = new TranslateTransform(0, 0);
+                elem.RenderTransform = tr;
+            }
+            elem.BeginAnimation(OpacityProperty, null);
+            tr.BeginAnimation(TranslateTransform.YProperty, null);
+            elem.Opacity = 0.0;
+            tr.Y = 10.0;
+            CubicEase ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            elem.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+            tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
         }
 
         private void HighlightTab(Button b, bool active)
@@ -1401,10 +1979,17 @@ namespace ApkForge
 
         private void RefreshProjects(string selectId)
         {
+            RefreshProjects(selectId, false);
+        }
+
+        private void RefreshProjects(string selectId, bool afterDelete)
+        {
             _projects = _pm.ListProjects();
             if (_projects.Count == 0)
             {
-                ProjectData starter = _pm.CreateProject("Neon Clicker", "clicker");
+                ProjectData starter = afterDelete
+                    ? _pm.CreateProject(Lang.T("FreshProjectName"), "blank")
+                    : _pm.CreateProject("Neon Clicker", "clicker");
                 _projects.Add(starter);
             }
             ProjectData target = null;
@@ -1422,6 +2007,7 @@ namespace ApkForge
         private void SelectProject(ProjectData proj)
         {
             SaveActiveCodeSilent();
+            bool changed = _current != null && proj != null && _current.id != proj.id;
             _current = proj;
             _settings.lastProjectId = proj.id;
             _pm.SaveSettings(_settings);
@@ -1435,6 +2021,12 @@ namespace ApkForge
             PopulateConfigTab();
             PopulateBuildTab();
             if (_activeTab == "preview") RefreshLivePreview();
+            if (changed)
+            {
+                int fCount = 0;
+                try { fCount = _pm.ListWwwFiles(proj.id).Count; } catch { }
+                TelemetryClient.RecordAction("project_select", true, 0, "mode=" + proj.mode + " files=" + fCount + " v" + proj.versionName + "#" + proj.versionCode);
+            }
         }
 
         private void RenderProjectList()
@@ -1454,22 +2046,35 @@ namespace ApkForge
                 Border card = new Border
                 {
                     CornerRadius = new CornerRadius(12),
-                    Padding = new Thickness(10),
+                    Padding = new Thickness(0),
                     Margin = new Thickness(0, 0, 0, 7),
                     Cursor = Cursors.Hand,
                     BorderThickness = new Thickness(1),
+                    ClipToBounds = true,
                     Background = isSel
-                        ? new SolidColorBrush(Color.FromArgb(38, 16, 185, 129))
+                        ? new SolidColorBrush(Color.FromArgb(42, 16, 185, 129))
                         : (Brush)Resources["SurfaceBrush"],
                     BorderBrush = isSel
-                        ? new SolidColorBrush(Color.FromArgb(140, 52, 211, 153))
+                        ? new SolidColorBrush(Color.FromArgb(148, 52, 211, 153))
                         : (Brush)Resources["BorderBrush"]
                 };
 
-                Grid cg = new Grid();
+                Grid cardOuter = new Grid();
+                if (isSel)
+                {
+                    cardOuter.Children.Add(new Border
+                    {
+                        Width = 3,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Background = new SolidColorBrush(Color.FromRgb(52, 211, 153))
+                    });
+                }
+
+                Grid cg = new Grid { Margin = new Thickness(10) };
                 cg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
                 cg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
                 cg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                cg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 Border icBd = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(10), ClipToBounds = true };
                 icBd.Child = new Image { Source = LoadImageNoLock(_pm.GetIconPath(item.id)), Stretch = Stretch.UniformToFill };
@@ -1494,9 +2099,42 @@ namespace ApkForge
                 meta.Children.Add(pkgTxt);
                 Grid.SetColumn(meta, 2);
                 cg.Children.Add(meta);
-                card.Child = cg;
 
-                card.MouseLeftButtonUp += delegate { SelectProject(item); };
+                Button btnCardDel = new Button
+                {
+                    Style = (Style)Resources["DangerBtn"],
+                    Content = "✕",
+                    Width = 24,
+                    Height = 24,
+                    Padding = new Thickness(0),
+                    FontSize = 11,
+                    Margin = new Thickness(6, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = Lang.T("DeleteProject"),
+                    Visibility = Visibility.Collapsed
+                };
+                btnCardDel.Click += delegate(object s, RoutedEventArgs e)
+                {
+                    e.Handled = true;
+                    DeleteProjectByTarget(item);
+                };
+                Grid.SetColumn(btnCardDel, 3);
+                cg.Children.Add(btnCardDel);
+
+                cardOuter.Children.Add(cg);
+                card.Child = cardOuter;
+
+                card.MouseEnter += delegate
+                {
+                    if (!isSel) card.BorderBrush = new SolidColorBrush(Color.FromArgb(85, 52, 211, 153));
+                    btnCardDel.Visibility = Visibility.Visible;
+                };
+                card.MouseLeave += delegate
+                {
+                    if (!isSel) card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                    btnCardDel.Visibility = Visibility.Collapsed;
+                };
+                card.MouseLeftButtonUp += delegate { if (_uiReadyForSounds) SoundFx.PlayTap(); SelectProject(item); };
 
                 // Right-click ContextMenu
                 ContextMenu cm = new ContextMenu();
@@ -1507,7 +2145,7 @@ namespace ApkForge
                 MenuItem miOpen = new MenuItem { Header = Lang.T("OpenApkFolder") };
                 miOpen.Click += delegate { try { Process.Start("explorer.exe", _pm.GetProjectDir(item.id)); } catch { } };
                 MenuItem miDel = new MenuItem { Header = Lang.T("DeleteProject") };
-                miDel.Click += delegate { SelectProject(item); DeleteCurrentProjectFlow(); };
+                miDel.Click += delegate { DeleteProjectByTarget(item); };
                 cm.Items.Add(miDup); cm.Items.Add(miExp); cm.Items.Add(miOpen); cm.Items.Add(new Separator()); cm.Items.Add(miDel);
                 card.ContextMenu = cm;
 
@@ -1564,8 +2202,10 @@ namespace ApkForge
         private void SetSourceMode(string mode)
         {
             if (_current == null) return;
+            string prev = _current.mode;
             _current.mode = mode;
             _pm.SaveProject(_current);
+            if (prev != mode) TelemetryClient.RecordAction("source_mode", true, 0, prev + " -> " + mode);
             PopulateCodeTab();
         }
 
@@ -1632,7 +2272,12 @@ namespace ApkForge
             _hdrActivePill.Text = _current.appName + " · v" + _current.versionName;
             RenderProjectList();
             PopulateBuildTab();
-            if (notify) ShowToast(Lang.T("Saved"));
+            if (notify)
+            {
+                TelemetryClient.RecordAction("config_save", true, 0, "orient=" + _current.orientation + " full=" + (_current.fullscreen ? "1" : "0") + " splash=" + (_current.splashEnabled ? "1" : "0"));
+                SoundFx.PlaySave();
+                ShowToast(Lang.T("Saved"));
+            }
         }
 
         private void PopulateBuildTab()
@@ -1642,6 +2287,50 @@ namespace ApkForge
             _tbVerCode.Text = _current.versionCode.ToString();
             _lblVerHeroBadge.Text = "v" + _current.versionName + "  ·  code " + _current.versionCode;
             _btnBuildApk.Content = string.Format(Lang.T("BuildApkNow"), _current.versionName);
+
+            // Sync Build Project Selector Dropdown & Visual HTML -> APK Flow Strip
+            if (_cbBuildProject != null)
+            {
+                _suppressUiEvents = true;
+                _cbBuildProject.Items.Clear();
+                int selIdx = 0;
+                for (int i = 0; i < _projects.Count; i++)
+                {
+                    ProjectData p = _projects[i];
+                    _cbBuildProject.Items.Add(new ComboBoxItem { Content = p.appName + "  (v" + p.versionName + ")", Tag = p.id });
+                    if (p.id == _current.id) selIdx = i;
+                }
+                if (_cbBuildProject.Items.Count > 0) _cbBuildProject.SelectedIndex = selIdx;
+                _suppressUiEvents = false;
+            }
+            if (_imgBuildSourceIcon != null) _imgBuildSourceIcon.Source = LoadImageNoLock(_pm.GetIconPath(_current.id));
+            if (_lblBuildSourceMeta != null)
+            {
+                if (_current.mode == "url" && !string.IsNullOrWhiteSpace(_current.startUrl))
+                {
+                    _lblBuildSourceMeta.Text = string.Format(Lang.T("SourceUrlInfo"), _current.startUrl);
+                }
+                else
+                {
+                    List<string> wf = _pm.ListWwwFiles(_current.id);
+                    long totalBytes = 0;
+                    string wwwRoot = _pm.GetWwwDir(_current.id);
+                    foreach (string rel in wf)
+                    {
+                        try { totalBytes += new FileInfo(System.IO.Path.Combine(wwwRoot, rel.Replace('/', '\\'))).Length; } catch { }
+                    }
+                    string entry = string.IsNullOrWhiteSpace(_current.entryFile) ? "index.html" : _current.entryFile;
+                    _lblBuildSourceMeta.Text = string.Format(Lang.T("SourceFilesInfo"), entry, Lang.PluralFiles(wf.Count), FormatBytes(totalBytes));
+                }
+            }
+            if (_lblBuildOutFile != null && _lblBuildOutMeta != null)
+            {
+                string outApkName = ProjectManager.Slugify(_current.appName) + "-v" + _current.versionName + "-c" + _current.versionCode + ".apk";
+                _lblBuildOutFile.Text = outApkName;
+                _lblBuildOutMeta.Text = ProjectManager.SanitizePackageId(_current.packageId) + "  ·  RSA-2048 v1+v2";
+            }
+
+            SetStageChipsProgress((_current.builds != null && _current.builds.Count > 0) ? 5 : 0);
 
             if (_current.builds != null && _current.builds.Count > 0 && string.IsNullOrWhiteSpace(_tbBuildLog.Text))
             {
@@ -1733,12 +2422,83 @@ namespace ApkForge
         {
             if (_current == null) return;
             SaveProjectConfigFromUi(false);
+            string prevVer = "v" + _current.versionName + "#" + _current.versionCode;
             ProjectManager.BumpVersion(_current, major);
             _pm.SaveProject(_current);
+            TelemetryClient.RecordAction("bump_version", true, 0, (major ? "major " : "minor ") + prevVer + " -> v" + _current.versionName + "#" + _current.versionCode);
             _hdrActivePill.Text = _current.appName + " · v" + _current.versionName;
             RenderProjectList();
             PopulateBuildTab();
+            SoundFx.PlaySave();
             ShowToast("v" + _current.versionName + " (code " + _current.versionCode + ")");
+        }
+
+        private void SetStageChipsProgress(int completedCount)
+        {
+            if (_stageChips == null) return;
+            for (int i = 0; i < _stageChips.Length; i++)
+            {
+                bool done = i < completedCount;
+                _stageChips[i].Opacity = done ? 1.0 : 0.48;
+                if (done)
+                {
+                    _stageChips[i].Background = new SolidColorBrush(Color.FromArgb(32, 16, 185, 129));
+                    _stageChips[i].BorderBrush = new SolidColorBrush(Color.FromArgb(115, 52, 211, 153));
+                    TextBlock tb = _stageChips[i].Child as TextBlock;
+                    if (tb != null) tb.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+                }
+                else
+                {
+                    _stageChips[i].SetResourceReference(Border.BackgroundProperty, "CodeBgBrush");
+                    _stageChips[i].SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                    TextBlock tb = _stageChips[i].Child as TextBlock;
+                    if (tb != null) tb.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+                }
+            }
+        }
+
+        private void PickHtmlFileToApkFlow()
+        {
+            HidePreviewOverlay();
+            OpenFileDialog ofd = new OpenFileDialog { Filter = "HTML files|*.html;*.htm|All files|*.*" };
+            if (ofd.ShowDialog(this) != true) { SyncPreviewOverlay(); return; }
+            string file = ofd.FileName;
+            string name = System.IO.Path.GetFileNameWithoutExtension(file);
+            if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "index", StringComparison.OrdinalIgnoreCase))
+            {
+                string parentDir = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(file));
+                name = string.IsNullOrWhiteSpace(parentDir) ? "My HTML App" : parentDir;
+            }
+            ProjectData p = _pm.CreateProject(name, "blank");
+            string html = File.ReadAllText(file, System.Text.Encoding.UTF8);
+            _pm.WriteWwwFile(p.id, "index.html", html);
+            _tbBuildLog.Text = "";
+            RefreshProjects(p.id);
+            SwitchTab("build");
+            int htmlLines = html.Length == 0 ? 0 : html.Split('\n').Length;
+            TelemetryClient.RecordAction("import_html_to_apk", true, 0, "size=" + FormatBytes(System.Text.Encoding.UTF8.GetByteCount(html)) + " lines=" + htmlLines);
+            SoundFx.PlaySave();
+            ShowToast(p.appName + " → APK");
+        }
+
+        private void PickSiteFolderToApkFlow()
+        {
+            HidePreviewOverlay();
+            using (System.Windows.Forms.FolderBrowserDialog fbd = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                if (fbd.ShowDialog() != System.Windows.Forms.DialogResult.OK) { SyncPreviewOverlay(); return; }
+                string dir = fbd.SelectedPath;
+                string name = System.IO.Path.GetFileName(dir.TrimEnd('\\', '/'));
+                if (string.IsNullOrWhiteSpace(name)) name = "My Site App";
+                ProjectData p = _pm.CreateProject(name, "blank");
+                int imported = _pm.ImportFolderIntoWww(p.id, dir);
+                _tbBuildLog.Text = "";
+                RefreshProjects(p.id);
+                SwitchTab("build");
+                TelemetryClient.RecordAction("import_folder_to_apk", true, 0, "files=" + imported);
+                SoundFx.PlaySave();
+                ShowToast(p.appName + " (+" + imported + ")");
+            }
         }
 
         private void StartBuildAsync(bool bumpMinorFirst)
@@ -1760,6 +2520,7 @@ namespace ApkForge
             _buildProgress.IsIndeterminate = true;
             _lblBuildStatus.Text = Lang.T("BuildingNow");
             _tbBuildLog.Text = "";
+            SetStageChipsProgress(0);
 
             ProjectData target = _current;
             ThreadPool.QueueUserWorkItem(delegate
@@ -1772,8 +2533,15 @@ namespace ApkForge
                         {
                             _tbBuildLog.AppendText(line + Environment.NewLine);
                             _tbBuildLog.ScrollToEnd();
+                            if (line.StartsWith("2/6")) SetStageChipsProgress(1);
+                            else if (line.StartsWith("3/6")) SetStageChipsProgress(2);
+                            else if (line.StartsWith("4/6")) SetStageChipsProgress(3);
+                            else if (line.StartsWith("5/6")) SetStageChipsProgress(4);
+                            else if (line.StartsWith("6/6") || line.StartsWith("DONE")) SetStageChipsProgress(5);
                         }));
                     });
+                    TelemetryClient.IncrementSessionBuilds();
+                    TelemetryClient.RecordAction("build_apk", true, rec.elapsedMs, "mode=" + target.mode + " size=" + FormatBytes(rec.size) + " v" + rec.versionName + "#" + rec.versionCode);
                     TelemetryClient.TrackEventAsync("op", "build_apk", null, rec.elapsedMs, true, TelemetryClient.CollectToolState(target.mode));
 
                     Dispatcher.BeginInvoke(new Action(delegate
@@ -1783,13 +2551,16 @@ namespace ApkForge
                         _btnBumpAndBuild.IsEnabled = true;
                         _buildProgress.IsIndeterminate = false;
                         _buildProgress.Value = 100;
+                        SetStageChipsProgress(5);
                         _lblBuildStatus.Text = string.Format(Lang.T("BuildSuccess"), rec.elapsedMs) + "  →  " + rec.fileName;
                         PopulateBuildTab();
+                        SoundFx.PlayBuildSuccess();
                         ShowToast(rec.fileName);
                     }));
                 }
                 catch (Exception ex)
                 {
+                    TelemetryClient.RecordAction("build_apk", false, 0, ex.GetType().Name);
                     TelemetryClient.TrackEventAsync("error", "build_apk", ex, 0, false, TelemetryClient.CollectToolState(target.mode));
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
@@ -1800,15 +2571,65 @@ namespace ApkForge
                         _buildProgress.Value = 0;
                         _lblBuildStatus.Text = "Error: " + ex.Message;
                         _tbBuildLog.AppendText("ERROR: " + ex + Environment.NewLine);
+                        SoundFx.PlayError();
                     }));
                 }
             });
+        }
+
+        private void EnsurePreviewHost()
+        {
+            if (_previewHost != null) return;
+            _previewHost = new PreviewHostWindow(this);
+            _previewHost.EngineReady += delegate(string label)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (_lblPreviewEngine != null) _lblPreviewEngine.Text = label;
+                }));
+            };
+        }
+
+        private void SyncPreviewOverlay()
+        {
+            if (_previewHost == null) return;
+            bool show = (_activeTab == "preview") && IsVisible && WindowState != WindowState.Minimized;
+            _previewHost.SyncToSlot(_phoneScreenSlot, _previewScroll, show);
+        }
+
+        private void HidePreviewOverlay()
+        {
+            if (_previewHost != null) _previewHost.SetOverlayVisible(false);
+        }
+
+        private void NavigatePreviewFromBar()
+        {
+            if (_tbPreviewUrl == null) return;
+            string raw = (_tbPreviewUrl.Text ?? "").Trim();
+            if (string.IsNullOrEmpty(raw)) { RefreshLivePreview(); return; }
+            EnsurePreviewHost();
+            string clean = PreviewHostWindow.NormalizeUrl(raw);
+            _lastPreviewUrl = clean;
+            _tbPreviewUrl.Text = clean;
+            _previewHost.Navigate(clean);
+            TelemetryClient.RecordAction("preview_nav", true, 0, clean.StartsWith("http://127.0.0.1") ? "local" : "web_url");
+            SyncPreviewOverlay();
         }
 
         private void RefreshLivePreview()
         {
             if (_current == null) return;
             SaveActiveCodeSilent();
+            if (_tbStartUrl != null && _current.mode == "url")
+            {
+                string typedUrl = (_tbStartUrl.Text ?? "").Trim();
+                if (!string.IsNullOrEmpty(typedUrl))
+                {
+                    _current.startUrl = typedUrl;
+                    _pm.SaveProject(_current);
+                }
+            }
+
             _phoneStatusTitle.Text = _current.appName + "  ·  v" + _current.versionName;
             try
             {
@@ -1816,27 +2637,37 @@ namespace ApkForge
             }
             catch { }
 
-            try
+            EnsurePreviewHost();
+            _previewHost.UpdateBridgeContext(_current.appName, _current.packageId, _current.versionName, _current.versionCode);
+
+            string targetUrl;
+            if (_current.mode == "url" && !string.IsNullOrWhiteSpace(_current.startUrl))
             {
-                if (_current.mode == "url" && !string.IsNullOrWhiteSpace(_current.startUrl))
-                {
-                    _previewBrowser.Navigate(_current.startUrl);
-                }
-                else if (!string.IsNullOrEmpty(_previewServer.BaseUrl))
-                {
-                    _previewBrowser.Navigate(_previewServer.BaseUrl + "index.html?t=" + DateTime.UtcNow.Ticks);
-                }
+                targetUrl = PreviewHostWindow.NormalizeUrl(_current.startUrl);
+                _lastPreviewUrl = targetUrl;
+                if (_tbPreviewUrl != null) _tbPreviewUrl.Text = targetUrl;
+                _previewHost.Navigate(targetUrl);
             }
-            catch { }
+            else if (!string.IsNullOrEmpty(_previewServer.BaseUrl))
+            {
+                string entry = string.IsNullOrWhiteSpace(_current.entryFile) ? "index.html" : _current.entryFile.Trim().TrimStart('/');
+                string displayUrl = _previewServer.BaseUrl + entry;
+                _lastPreviewUrl = displayUrl;
+                if (_tbPreviewUrl != null) _tbPreviewUrl.Text = displayUrl;
+                _previewHost.Navigate(displayUrl + "?t=" + DateTime.UtcNow.Ticks);
+            }
+            SyncPreviewOverlay();
         }
 
         // --- FLOWS ---
 
         private void CreateNewProjectFlow()
         {
+            HidePreviewOverlay();
             Dialogs.NewProjectResult r = Dialogs.ShowNewProjectDialog(this, _settings.theme != "light");
-            if (r == null) return;
+            if (r == null) { SyncPreviewOverlay(); return; }
             ProjectData p = _pm.CreateProject(r.AppName, r.TemplateKey);
+            TelemetryClient.RecordAction("project_create", true, 0, r.TemplateKey);
             RefreshProjects(p.id);
             SwitchTab("code");
         }
@@ -1848,6 +2679,7 @@ namespace ApkForge
             if (string.IsNullOrWhiteSpace(name)) return;
             _pm.WriteWwwFile(_current.id, name, "");
             _activeWwwFile = name.Replace('\\', '/');
+            TelemetryClient.RecordAction("code_file_add", true, 0, "ext=" + SafeFileExt(_activeWwwFile));
             PopulateCodeTab();
         }
 
@@ -1863,6 +2695,7 @@ namespace ApkForge
                 _activeWwwFile = System.IO.Path.GetFileName(f);
             }
             PopulateCodeTab();
+            TelemetryClient.RecordAction("import_file", true, 0, "count=" + ofd.FileNames.Length);
             ShowToast(Lang.T("Saved"));
         }
 
@@ -1873,6 +2706,7 @@ namespace ApkForge
             {
                 if (fbd.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
                 int n = _pm.ImportFolderIntoWww(_current.id, fbd.SelectedPath);
+                TelemetryClient.RecordAction("import_folder", true, 0, "files=" + n);
                 PopulateCodeTab();
                 ShowToast("+" + n);
             }
@@ -1884,16 +2718,41 @@ namespace ApkForge
             OpenFileDialog ofd = new OpenFileDialog { Filter = "ZIP archives|*.zip" };
             if (ofd.ShowDialog(this) != true) return;
             int n = _pm.ImportZipIntoWww(_current.id, ofd.FileName);
+            TelemetryClient.RecordAction("import_zip", true, 0, "files=" + n);
             PopulateCodeTab();
             ShowToast("+" + n);
         }
 
         private void DeleteActiveFileFlow()
         {
-            if (_current == null || string.Equals(_activeWwwFile, "index.html", StringComparison.OrdinalIgnoreCase)) return;
+            if (_current == null || string.IsNullOrEmpty(_activeWwwFile)) return;
+            HidePreviewOverlay();
+            if (string.Equals(_activeWwwFile, "index.html", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Dialogs.ShowConfirm(this, Lang.T("DeleteFile"), Lang.T("ConfirmClearIndex"), _settings.theme != "light"))
+                {
+                    _pm.WriteWwwFile(_current.id, "index.html", "<!doctype html>\r\n<html lang=\"ru\">\r\n<head>\r\n  <meta charset=\"utf-8\">\r\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\r\n  <title>" + _current.appName + "</title>\r\n</head>\r\n<body>\r\n  \r\n</body>\r\n</html>\r\n");
+                    LoadActiveFileContent();
+                    TelemetryClient.RecordAction("code_file_clear", true, 0, "ext=.html");
+                    SoundFx.PlaySave();
+                    ShowToast(Lang.T("FileCleared"));
+                }
+                SyncPreviewOverlay();
+                return;
+            }
+            if (!Dialogs.ShowConfirm(this, Lang.T("DeleteFile"), string.Format(Lang.T("ConfirmDeleteFile"), _activeWwwFile), _settings.theme != "light"))
+            {
+                SyncPreviewOverlay();
+                return;
+            }
+            string delExt = SafeFileExt(_activeWwwFile);
             _pm.DeleteWwwFile(_current.id, _activeWwwFile);
             _activeWwwFile = "index.html";
+            TelemetryClient.RecordAction("code_file_delete", true, 0, "ext=" + delExt);
             PopulateCodeTab();
+            SoundFx.PlaySave();
+            ShowToast(Lang.T("FileDeleted"));
+            SyncPreviewOverlay();
         }
 
         private void UploadIconFlow()
@@ -1902,6 +2761,7 @@ namespace ApkForge
             OpenFileDialog ofd = new OpenFileDialog { Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.ico" };
             if (ofd.ShowDialog(this) != true) return;
             _pm.SetCustomIcon(_current.id, ofd.FileName);
+            TelemetryClient.RecordAction("icon_upload", true, 0, "ext=" + SafeFileExt(ofd.FileName));
             RefreshIconPreview();
             RenderProjectList();
             ShowToast(Lang.T("Saved"));
@@ -1919,6 +2779,7 @@ namespace ApkForge
             };
             if (sfd.ShowDialog(this) != true) return;
             _pm.ExportProjectZip(_current.id, sfd.FileName);
+            TelemetryClient.RecordAction("project_export_zip", true, 0, "v" + _current.versionName);
             ShowToast(System.IO.Path.GetFileName(sfd.FileName));
         }
 
@@ -1929,6 +2790,7 @@ namespace ApkForge
             try
             {
                 ProjectData p = _pm.ImportProjectZip(ofd.FileName);
+                TelemetryClient.RecordAction("project_import_zip", true, 0, "mode=" + p.mode);
                 RefreshProjects(p.id);
                 ShowToast(p.appName);
             }
@@ -1937,20 +2799,50 @@ namespace ApkForge
 
         private void DeleteCurrentProjectFlow()
         {
-            if (_current == null) return;
-            if (!Dialogs.ShowConfirm(this, Lang.T("DeleteProject"), string.Format(Lang.T("ConfirmDelete"), _current.appName), _settings.theme != "light"))
+            DeleteProjectByTarget(_current);
+        }
+
+        private void DeleteProjectByTarget(ProjectData target)
+        {
+            if (target == null) return;
+            HidePreviewOverlay();
+            string delName = target.appName;
+            string delId = target.id;
+            if (!Dialogs.ShowConfirm(this, Lang.T("DeleteProject"), string.Format(Lang.T("ConfirmDelete"), delName), _settings.theme != "light"))
+            {
+                SyncPreviewOverlay();
                 return;
-            _pm.DeleteProject(_current.id);
-            _current = null;
-            RefreshProjects(null);
+            }
+            try
+            {
+                if (_current != null && _current.id == delId)
+                {
+                    _previewServer.SetRoot(_pm.LocalDataDir);
+                    _current = null;
+                }
+                _pm.DeleteProject(delId);
+                TelemetryClient.RecordAction("project_delete", true, 0, "remaining=" + Math.Max(0, _projects.Count - 1));
+                RefreshProjects(_current != null ? _current.id : null, true);
+                SoundFx.PlaySave();
+                ShowToast(string.Format(Lang.T("ProjectDeleted"), delName));
+            }
+            catch (Exception ex)
+            {
+                TelemetryClient.RecordAction("project_delete", false, 0, ex.GetType().Name);
+                SoundFx.PlayError();
+                ShowToast("Error: " + ex.Message);
+            }
+            SyncPreviewOverlay();
         }
 
         private void ChangeLanguage(string lang)
         {
+            string prev = _settings.lang;
             _settings.lang = lang;
             Lang.Current = lang;
             TelemetryClient.SetLang(lang);
             _pm.SaveSettings(_settings);
+            if (prev != lang) TelemetryClient.RecordAction("settings_lang", true, 0, prev + " -> " + lang);
             ApplyLocalizedTexts();
             RenderProjectList();
             PopulateConfigTab();
@@ -1960,8 +2852,10 @@ namespace ApkForge
 
         private void ChangeTheme(string theme)
         {
+            string prev = _settings.theme;
             _settings.theme = theme;
             _pm.SaveSettings(_settings);
+            if (prev != theme) TelemetryClient.RecordAction("settings_theme", true, 0, prev + " -> " + theme);
             ApplyThemeBrushes(theme != "light");
             ApplyLocalizedTexts();
             RenderProjectList();
@@ -2015,10 +2909,10 @@ namespace ApkForge
             _lblUnlimited.Text = Lang.T("UnlimitedBadge");
             _btnSettingsNav.Content = "⚙  " + Lang.T("Settings");
 
-            _tabCode.Content = Lang.T("TabCode");
-            _tabConfig.Content = Lang.T("TabConfig");
-            _tabBuild.Content = Lang.T("TabBuild");
-            _tabPreview.Content = Lang.T("TabPreview");
+            _tabCode.Content = MakeIconLabel("M 5,4 L 1.5,7.5 L 5,11 M 10,4 L 13.5,7.5 L 10,11 M 8.5,2.5 L 6.5,12.5", Lang.T("TabCode"));
+            _tabConfig.Content = MakeIconLabel("M 2,4.5 L 13,4.5 M 2,10.5 L 13,10.5 M 5,2.5 L 5,6.5 M 10,8.5 L 10,12.5", Lang.T("TabConfig"));
+            _tabBuild.Content = MakeIconLabel("M 7.5,2 L 13,5 L 13,10.5 L 7.5,13.5 L 2,10.5 L 2,5 Z M 2,5 L 7.5,8 L 13,5 M 7.5,8 L 7.5,13.5", Lang.T("TabBuild"));
+            _tabPreview.Content = MakeIconLabel("M 4,1.5 L 11,1.5 C 11.8,1.5 12.2,2 12.2,2.7 L 12.2,12.3 C 12.2,13 11.8,13.5 11,13.5 L 4,13.5 C 3.2,13.5 2.8,13 2.8,12.3 L 2.8,2.7 C 2.8,2 3.2,1.5 4,1.5 Z M 6.2,11.5 L 8.8,11.5", Lang.T("TabPreview"));
 
             _btnModeLocal.Content = Lang.T("ModeLocal");
             _btnModeUrl.Content = Lang.T("ModeUrl");
@@ -2038,10 +2932,14 @@ namespace ApkForge
             _btnBumpMajor.Content = Lang.T("BumpMajor");
             _btnBumpAndBuild.Content = Lang.T("BumpAndRebuild");
             _btnBuildApk.Content = string.Format(Lang.T("BuildApkNow"), _current != null ? _current.versionName : "1.0");
+            if (_btnPickHtmlToApk != null) _btnPickHtmlToApk.Content = Lang.T("PickHtmlToApk");
+            if (_btnPickFolderToApk != null) _btnPickFolderToApk.Content = Lang.T("PickFolderToApk");
+            if (_btnSoundTest != null) _btnSoundTest.Content = Lang.T("SoundTest");
 
             _btnPrevRefresh.Content = Lang.T("RefreshPreview");
             _btnPrevRotate.Content = Lang.T("RotatePreview");
             _btnPrevBrowser.Content = Lang.T("OpenInBrowser");
+            if (_btnPrevGo != null) _btnPrevGo.Content = Lang.T("PreviewGo");
 
             _btnThemeDark.Content = Lang.T("ThemeDark");
             _btnThemeLight.Content = Lang.T("ThemeLight");
@@ -2051,6 +2949,8 @@ namespace ApkForge
             _btnDelPrj.Content = Lang.T("DeleteProject");
             _btnCheckUpdates.Content = Lang.T("CheckUpdates");
             if (_btnTelemetryPreview != null) _btnTelemetryPreview.Content = Lang.T("TelemetryWhatSent");
+            if (_btnViewActionLog != null) _btnViewActionLog.Content = Lang.T("ViewLogsBtn");
+            if (_btnSendActionLog != null) _btnSendActionLog.Content = Lang.T("SendLogsBtn");
 
             HighlightTab(_btnLangRu, _settings.lang == "ru");
             HighlightTab(_btnLangEn, _settings.lang == "en");
@@ -2119,13 +3019,21 @@ namespace ApkForge
                 _rootBorder.CornerRadius = new CornerRadius(0);
                 _isMaximizedCustom = true;
             }
+            Dispatcher.BeginInvoke(new Action(SyncPreviewOverlay), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         private void ShowToast(string message)
         {
             _toastText.Text = message;
+            TranslateTransform tr = _toastBorder.RenderTransform as TranslateTransform;
+            if (tr == null) { tr = new TranslateTransform(0, 0); _toastBorder.RenderTransform = tr; }
             _toastBorder.BeginAnimation(OpacityProperty, null);
-            DoubleAnimation fadeIn = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(FunnelWindowAnimator.Dur(160)));
+            tr.BeginAnimation(TranslateTransform.YProperty, null);
+            tr.Y = FunnelWindowAnimator.ReduceMotion ? 0 : 12;
+            CubicEase ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            DoubleAnimation fadeIn = new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(FunnelWindowAnimator.Dur(170))) { EasingFunction = ease };
+            if (!FunnelWindowAnimator.ReduceMotion)
+                tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
             fadeIn.Completed += delegate
             {
                 DoubleAnimation fadeOut = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(FunnelWindowAnimator.Dur(260)))
@@ -2162,7 +3070,7 @@ namespace ApkForge
                 BorderThickness = new Thickness(1)
             };
             b.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
-            b.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+            b.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
             return b;
         }
 

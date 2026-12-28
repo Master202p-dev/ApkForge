@@ -551,24 +551,41 @@
 <script>
 const FALLBACK_MANIFEST = {
   app: "ApkForge",
-  version: "1.0",
+  version: "1.1",
   released: "2026-12-28",
   siteUrl: "https://Master202p-dev.github.io/ApkForge/",
   repoUrl: "https://github.com/Master202p-dev/ApkForge",
-  installerUrl: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForgeSetup.exe",
-  installerSize: 514560,
-  installerSha256: "eb89c9b749f90fc8fecc110322233a67744fda257e3b3bec66ab381f874490dd",
-  androidApkUrl: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.apk",
-  androidApkSize: 156669,
-  androidApkSha256: "8c6d2e78a6710e26831f4ff2e658f7b8d3f9facafadf14a52f9509578e59768c",
-  files: [{ name: "ApkForge.exe", size: 351744, sha256: "b3eb6901c868e3842e0ddccef3cb66f194244434bb5d2177d90b3c47855ad489", url: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.0/ApkForge.exe" }]
+  installerUrl: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.1/ApkForgeSetup.exe",
+  installerSize: 579584,
+  installerSha256: "a498054e71b4a47cd2db311deb2f1a3aec5da9da2f257a1026f9e61e41d42ee6",
+  androidApkUrl: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.1/ApkForge.apk",
+  androidApkSize: 164861,
+  androidApkSha256: "5f52f09563c93c33a62e7432dc14d0bdac0f3d1875cf506547432f62298e2ae6",
+  files: [{ name: "ApkForge.exe", size: 415744, sha256: "53cfa2a33657526bead7b57e02c570c868bd21f84aed14f94f318304a1cafa22", url: "https://github.com/Master202p-dev/ApkForge/releases/download/v1.1/ApkForge.exe" }]
 };
 
 const FALLBACK_CHANGELOG = [
   {
-    version: "1.0",
+    version: "1.1",
     date: "2026-12-28",
     latest: true,
+    title: "Живой Chromium-предпросмотр, выбор проекта в APK, тихие звуки и фикс Android",
+    title_en: "Live Chromium preview, APK project selector, quiet UI sounds & Android fixes",
+    summary: "Крупное обновление удобства и стабильности на обеих платформах: полноценный предпросмотр на базе Edge WebView2 в Windows, исправление запуска ApkForge.apk на Android, явный выбор HTML/папки для конвертации в APK, обновлённая стеклянная графика с тихими звуками, рабочие кнопки удаления и честный Opt-In при первом запуске.",
+    summary_en: "Major usability and stability update across both platforms: live Edge WebView2 Chromium preview on Windows, Android ApkForge.apk launch & API 24+ fixes, explicit HTML/folder-to-APK project selector, upgraded glassmorphic visuals & whisper-quiet sounds, fixed delete flows, and first-launch Opt-In diagnostics.",
+    highlights: [
+      { type: "new", text: "Блок «Что сейчас собирается в APK» на Windows и Android: наглядная схема HTML → APK, кастомный выпадающий выбор проекта (GlassComboBox) и быстрые кнопки «Выбрать HTML-файл → в APK» и «Выбрать папку сайта → в APK»", text_en: "New 'Selected Project for APK Conversion' panel on Windows & Android: visual HTML → APK flow strip, custom GlassComboBox project switcher, and one-click Pick HTML File / Pick Site Folder buttons" },
+      { type: "fix", text: "Полностью переработан предпросмотр сайтов на Windows (Chromium Edge WebView2 с мобильной эмуляцией и мостом window.ApkForge) и добавлен полноэкранный нативный предпросмотр на Android", text_en: "Rebuilt Windows site preview on real Chromium Edge WebView2 with mobile emulation and window.ApkForge bridge, plus native fullscreen website preview on Android" },
+      { type: "fix", text: "Исправлен запуск ApkForge.apk на Android (устранена ошибка Not Found за счёт POSIX-путей ассетов), добавлена совместимость подписи с Android 7.0+ (API 24+), исправлена замена иконок -v4 и проверка прав установки APK", text_en: "Fixed ApkForge.apk launch on Android (eliminated Not Found via strict POSIX asset paths), added Android 7.0+ (API 24+) signing compatibility, fixed -v4 icon replacement, and added install-permission check" },
+      { type: "fix", text: "Исправлены все кнопки «Удалить» на ПК и телефоне: встроенные стеклянные окна подтверждения на Android, кнопка ✕ на карточках проектов, корректное удаление/очистка файлов и создание чистого проекта после удаления последнего", text_en: "Fixed all Delete actions on Windows & Android: custom glass confirmation modals on Android, quick ✕ buttons on project cards, reliable file delete/clear, and clean blank project after deleting the last one" },
+      { type: "perf", text: "Подтянута графика и анимации (фоновое изумрудное свечение, векторные SVG-иконки вкладок, 5 чипов этапов сборки, плавные переходы с ReduceMotion) и добавлены ненавязчивые тихие звуки с настройкой в Параметрах", text_en: "Upgraded visuals & animations (ambient emerald glow, vector SVG tab icons, 5 build stage chips, ReduceMotion-aware transitions) plus whisper-quiet procedural UI sounds with Settings toggle" },
+      { type: "new", text: "Окно согласия Opt-In при первом запуске на ПК и Android (по умолчанию выключено), подробный обезличенный журнал действий с двойной очисткой PII и быстрая команда /sendlogs (и ApkForge.exe --send-logs)", text_en: "First-launch Opt-In consent modal on Windows & Android (disabled by default), detailed anonymous action-log breadcrumbs with double PII scrubbing, and /sendlogs (plus ApkForge.exe --send-logs) command" }
+    ]
+  },
+  {
+    version: "1.0",
+    date: "2026-12-28",
+    latest: false,
     title: "Первый релиз ApkForge для Windows и Android",
     title_en: "Initial release of ApkForge for Windows and Android",
     summary: "Безлимитный офлайн-конструктор HTML в APK теперь доступен сразу на двух платформах — как нативное приложение для Windows (.exe) и мобильная студия для телефонов Android (.apk). Все проекты сохраняются локально вместе с постоянным ключом подписи для бесшовных обновлений.",

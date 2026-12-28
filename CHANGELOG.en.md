@@ -2,6 +2,22 @@
 
 Versioning strictly follows `X.Y` from the single root `VERSION` file (`1.0 → 1.1 … 1.9 → 2.0`).
 
+## v1.1 — 2026-12-28
+
+### New
+- **"Selected Project for APK Conversion"** hero panel on the Build tab (Windows & Android): clear visual `Project (HTML) → Output APK` flow strip, custom glass project selector (`GlassComboBox`), and one-click **"Pick HTML File → to APK"** / **"Pick Site Folder → to APK"** buttons (HTML & ZIP on Android).
+- Live **Chromium preview (Edge WebView2)** on Windows with mobile touch emulation and `window.ApkForge` JS bridge, plus native fullscreen website preview overlay on Android.
+- Whisper-quiet procedural **UI feedback sounds** (Windows in-memory WAV synth + Android Web Audio API) with Settings toggle and test button.
+- Honest **first-launch Opt-In dialog** (disabled by default) on both Windows and Android, rich anonymous action-log breadcrumbs with double PII scrubbing, and `/sendlogs` (plus `ApkForge.exe --send-logs`) quick command.
+
+### Fixed
+- **Android "Not Found" on launch:** switched APK asset packaging to strict POSIX `/` paths, added Android 7.0+ (API 24+) Base64 signing compatibility, fixed compiled `-v4` launcher icon replacement, and added Android 8+ install-unknown-apps permission prompt.
+- **Delete buttons (Windows & Android):** added quick `✕` delete controls on project cards, replaced WebView `confirm()`/`prompt()` with native glass modals on Android, updated **Delete File** to remove files cleanly or offer clearing `index.html`, and ensured deleting the last project creates a clean `New Project` instead of respawning the deleted one.
+- **Windows startup flow:** closed the `Funnel Warp` 3D overlay cleanly before displaying the first-launch consent dialog; `ApkForgeSetup.exe` now registers the install folder in the user `PATH`.
+
+### Improved
+- Upgraded visuals & animations: ambient emerald backdrop glow, custom dark/light `GlassComboBox`, crisp vector SVG tab icons, 5 animated build pipeline stage chips (`AXML → 5× Icons → HTML → ZIP Align → RSA v1+v2`), and smooth `ReduceMotion`-aware tab and toast transitions.
+
 ## v1.0 — 2026-12-28
 
 ### New

@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -23,7 +24,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -55,7 +59,11 @@ public class MainActivity extends Activity {
 
     private StudioProjectStore store;
     private TelemetryClient telemetry;
+    private FrameLayout rootLayout;
     private WebView studioWebView;
+    private LinearLayout nativePreviewOverlay;
+    private WebView nativePreviewWebView;
+    private TextView nativePreviewTitle;
     private String pendingProjectId;
     private String appVersion = "1.0";
 
@@ -69,8 +77,8 @@ public class MainActivity extends Activity {
 
         applySystemBars(true);
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0B1110);
+        rootLayout = new FrameLayout(this);
+        rootLayout.setBackgroundColor(0xFF0B1110);
 
         studioWebView = new WebView(this);
         studioWebView.setBackgroundColor(0xFF0B1110);
@@ -100,12 +108,91 @@ public class MainActivity extends Activity {
             }
         });
 
-        root.addView(studioWebView, new FrameLayout.LayoutParams(
+        rootLayout.addView(studioWebView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        setContentView(root);
+
+        buildNativePreviewOverlay();
+        rootLayout.addView(nativePreviewOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(rootLayout);
 
         studioWebView.loadUrl("https://" + STUDIO_HOST + "/index.html");
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void buildNativePreviewOverlay() {
+        nativePreviewOverlay = new LinearLayout(this);
+        nativePreviewOverlay.setOrientation(LinearLayout.VERTICAL);
+        nativePreviewOverlay.setBackgroundColor(0xFF0B1110);
+        nativePreviewOverlay.setVisibility(View.GONE);
+
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackgroundColor(0xFF121B19);
+        bar.setPadding((int) (14 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
+
+        nativePreviewTitle = new TextView(this);
+        nativePreviewTitle.setText("Preview");
+        nativePreviewTitle.setTextColor(0xFFF2F7F5);
+        nativePreviewTitle.setTextSize(14f);
+        bar.addView(nativePreviewTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button btnClose = new Button(this);
+        btnClose.setText("✕");
+        btnClose.setTextColor(0xFFF2F7F5);
+        btnClose.setBackgroundColor(0xFF1C2C27);
+        btnClose.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeNativePreview(); }
+        });
+        bar.addView(btnClose, new LinearLayout.LayoutParams((int) (42 * d), (int) (36 * d)));
+        nativePreviewOverlay.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        nativePreviewWebView = new WebView(this);
+        WebSettings ps = nativePreviewWebView.getSettings();
+        ps.setJavaScriptEnabled(true);
+        ps.setDomStorageEnabled(true);
+        ps.setDatabaseEnabled(true);
+        ps.setLoadWithOverviewMode(true);
+        ps.setUseWideViewPort(true);
+        ps.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        nativePreviewWebView.setWebChromeClient(new WebChromeClient());
+        nativePreviewWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null && PREVIEW_HOST.equalsIgnoreCase(uri.getHost())) {
+                    return servePreviewAsset(uri.getPath());
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
+        nativePreviewOverlay.addView(nativePreviewWebView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
+    private void closeNativePreview() {
+        if (nativePreviewOverlay != null) {
+            nativePreviewOverlay.setVisibility(View.GONE);
+            if (nativePreviewWebView != null) nativePreviewWebView.loadUrl("about:blank");
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (nativePreviewOverlay != null && nativePreviewOverlay.getVisibility() == View.VISIBLE) {
+            if (nativePreviewWebView != null && nativePreviewWebView.canGoBack()) {
+                nativePreviewWebView.goBack();
+            } else {
+                closeNativePreview();
+            }
+            return;
+        }
+        super.onBackPressed();
     }
 
     private void loadAppVersion() {
@@ -135,6 +222,7 @@ public class MainActivity extends Activity {
                     if (prev != null) prev.uncaughtException(t, e);
                 }
             });
+            telemetry.recordAction("app_launch", true, 0, lang);
             if (optIn) {
                 telemetry.trackAsync("start", "app_launch", null, 0, true, "");
             }
@@ -166,7 +254,9 @@ public class MainActivity extends Activity {
             InputStream is = getAssets().open("studio/" + path);
             return new WebResourceResponse(guessMime(path), "UTF-8", 200, "OK", corsHeaders(), is);
         } catch (Exception e) {
-            return make404();
+            String fallback = "<!doctype html><html><body style='background:#0B1110;color:#F2F7F5;font-family:sans-serif;padding:24px'><h3>Asset load error</h3><p>studio/" + path + ": " + e.getMessage() + "</p></body></html>";
+            return new WebResourceResponse("text/html", "UTF-8", 500, "Asset Error", corsHeaders(),
+                    new ByteArrayInputStream(fallback.getBytes(StandardCharsets.UTF_8)));
         }
     }
 
@@ -308,6 +398,8 @@ public class MainActivity extends Activity {
                     if (optIn != telemetry.isEnabled()) {
                         String newId = telemetry.setEnabled(optIn);
                         o.put("installId", newId);
+                        telemetry.recordAction("telemetry_toggle", true, 0, optIn ? "on" : "off");
+                        if (optIn) telemetry.trackAsync("start", "opt_in_enabled", null, 0, true, "android");
                     } else if (!o.has("installId")) {
                         o.put("installId", telemetry.getInstallId());
                     }
@@ -326,6 +418,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getTelemetrySample() {
             return telemetry != null ? telemetry.buildSampleJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void recordAction(String action, boolean ok, long durationMs, String detail) {
+            if (telemetry != null) telemetry.recordAction(action, ok, durationMs, detail);
+        }
+
+        @JavascriptInterface
+        public void updateTelemetryContext(String tab, String theme, boolean sound, int projects,
+                                           String mode, String wwwFiles, String projectVer, int projectBuilds, String perms) {
+            if (telemetry != null) {
+                telemetry.updateContext(tab, theme, sound, projects, mode, wwwFiles, projectVer, projectBuilds, perms);
+            }
+        }
+
+        @JavascriptInterface
+        public String getActionLogJson() {
+            return telemetry != null ? telemetry.buildActionLogJson("preview_logs") : "{}";
+        }
+
+        @JavascriptInterface
+        public void sendActionLogAsync(final String trigger) {
+            if (telemetry == null) {
+                emitJs("window.onNativeLogsSent && window.onNativeLogsSent(false)");
+                return;
+            }
+            telemetry.recordAction(trigger == null ? "send_logs" : trigger, true, 0, telemetry.isEnabled() ? "opt_in_on" : "manual_once");
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    boolean ok = telemetry.sendActionLogNow(trigger == null ? "send_logs" : trigger);
+                    emitJs("window.onNativeLogsSent && window.onNativeLogsSent(" + (ok ? "true" : "false") + ")");
+                }
+            }).start();
         }
 
         @JavascriptInterface
@@ -428,10 +553,17 @@ public class MainActivity extends Activity {
                 public void run() {
                     try {
                         JSONObject rec = store.buildProjectApk(id);
-                        if (telemetry != null) telemetry.trackAsync("op", "build_apk", null, rec.optLong("elapsedMs", 0), true, "android");
+                        if (telemetry != null) {
+                            telemetry.incrementBuilds();
+                            telemetry.recordAction("build_apk", true, rec.optLong("elapsedMs", 0), "size=" + rec.optLong("size", 0) + "B v" + rec.optString("versionName", "1.0") + "#" + rec.optInt("versionCode", 1));
+                            telemetry.trackAsync("op", "build_apk", null, rec.optLong("elapsedMs", 0), true, "");
+                        }
                         emitJs("window.onNativeBuildDone && window.onNativeBuildDone(" + rec.toString() + ")");
                     } catch (Exception e) {
-                        if (telemetry != null) telemetry.trackAsync("error", "build_apk", e, 0, false, "android");
+                        if (telemetry != null) {
+                            telemetry.recordAction("build_apk", false, 0, e.getClass().getSimpleName());
+                            telemetry.trackAsync("error", "build_apk", e, 0, false, "");
+                        }
                         emitJs("window.onNativeBuildError && window.onNativeBuildError(" + JSONObject.quote(String.valueOf(e.getMessage())) + ")");
                     }
                 }
@@ -444,7 +576,18 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     try {
+                        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                            String msg = Locale.getDefault().getLanguage().startsWith("ru")
+                                    ? "Разрешите установку приложений из ApkForge и нажмите «Установить APK» ещё раз"
+                                    : "Allow installing apps from ApkForge, then tap Install APK again";
+                            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+                            Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + getPackageName()));
+                            startActivity(permIntent);
+                            return;
+                        }
                         Uri contentUri = ApkFileProvider.uriForExportFile(exportRel);
+                        if (telemetry != null) telemetry.recordAction("apk_install", true, 0, "android");
                         Intent intent = new Intent(Intent.ACTION_VIEW);
                         intent.setDataAndType(contentUri, "application/vnd.android.package-archive");
                         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -511,6 +654,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pickImportProject() {
             launchPicker("*/*", REQ_IMPORT_PROJECT);
+        }
+
+        @JavascriptInterface
+        public void openNativePreview(final String title, final String url) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (nativePreviewOverlay == null || nativePreviewWebView == null) return;
+                    String u = url == null ? "" : url.trim();
+                    if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+                    nativePreviewTitle.setText(title == null || title.isEmpty() ? u : title);
+                    nativePreviewOverlay.setVisibility(View.VISIBLE);
+                    nativePreviewWebView.loadUrl(u);
+                }
+            });
         }
 
         @JavascriptInterface

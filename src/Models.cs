@@ -10,7 +10,9 @@ namespace ApkForge
         public string lastProjectId { get; set; }
         public string customBuildsDir { get; set; }
         public bool telemetryEnabled { get; set; }
+        public bool telemetryPromptShown { get; set; }
         public string installId { get; set; }
+        public bool soundEnabled { get; set; }
 
         public AppSettings()
         {
@@ -19,7 +21,9 @@ namespace ApkForge
             lastProjectId = "";
             customBuildsDir = "";
             telemetryEnabled = false;
+            telemetryPromptShown = false;
             installId = "";
+            soundEnabled = true;
         }
     }
 

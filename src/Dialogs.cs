@@ -136,6 +136,70 @@ namespace ApkForge
             return confirmed;
         }
 
+        public static bool ShowTelemetryConsentDialog(Window owner, bool isDark)
+        {
+            bool accepted = false;
+            Window dlg = CreateStyledDialog(owner, Lang.T("ConsentTitle"), 500, 290, isDark);
+            StackPanel body = (StackPanel)dlg.Tag;
+
+            TextBlock desc = new TextBlock
+            {
+                Text = Lang.T("ConsentDesc"),
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 13.2,
+                Foreground = new SolidColorBrush(isDark ? Color.FromRgb(230, 240, 236) : Color.FromRgb(20, 34, 29)),
+                Margin = new Thickness(0, 2, 0, 12)
+            };
+            body.Children.Add(desc);
+
+            CheckBox chk = new CheckBox
+            {
+                Content = Lang.T("TelemetryToggle"),
+                IsChecked = false, // Strict Opt-In: ALWAYS OFF by default!
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(isDark ? Color.FromRgb(242, 247, 245) : Color.FromRgb(17, 26, 23)),
+                Margin = new Thickness(0, 2, 0, 6)
+            };
+            body.Children.Add(chk);
+
+            TextBlock sub = new TextBlock
+            {
+                Text = Lang.T("TelemetrySub"),
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Foreground = new SolidColorBrush(isDark ? Color.FromRgb(156, 179, 171) : Color.FromRgb(71, 94, 86)),
+                Margin = new Thickness(22, 0, 0, 14)
+            };
+            body.Children.Add(sub);
+
+            DockPanel foot = new DockPanel { LastChildFill = false };
+            Button bWhat = MakeDialogBtn(Lang.T("TelemetryWhatSent"), false, isDark);
+            bWhat.Click += delegate
+            {
+                ShowJsonPreviewDialog(dlg, Lang.T("TelemetryPreviewTitle"), TelemetryClient.BuildSampleJson(), isDark);
+            };
+            DockPanel.SetDock(bWhat, Dock.Left);
+            foot.Children.Add(bWhat);
+
+            StackPanel rightBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            Button bOk = MakeDialogBtn(Lang.T("ConsentSave"), true, isDark);
+            bOk.Click += delegate
+            {
+                accepted = chk.IsChecked == true;
+                dlg.DialogResult = true;
+                dlg.Close();
+            };
+            rightBtns.Children.Add(bOk);
+            DockPanel.SetDock(rightBtns, Dock.Right);
+            foot.Children.Add(rightBtns);
+            body.Children.Add(foot);
+
+            dlg.Loaded += delegate { dlg.Activate(); };
+            dlg.ShowDialog();
+            return accepted;
+        }
+
         public static void ShowJsonPreviewDialog(Window owner, string title, string json, bool isDark)
         {
             Window dlg = CreateStyledDialog(owner, title, 520, 420, isDark);

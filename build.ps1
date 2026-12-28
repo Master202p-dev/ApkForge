@@ -93,8 +93,10 @@ $sources = @(
     "$root\src\ApkBuilder.cs",
     "$root\src\ProjectManager.cs",
     "$root\src\PreviewServer.cs",
+    "$root\src\WebView2Host.cs",
     "$root\src\Win32Helper.cs",
     "$root\src\FunnelWindowAnimator.cs",
+    "$root\src\SoundFx.cs",
     "$root\src\TelemetryScrubber.cs",
     "$root\src\TelemetryClient.cs",
     "$root\src\Dialogs.cs",
@@ -131,16 +133,16 @@ $manifestObj = [ordered]@{
     androidApkSize = $apkSize
     androidApkSha256 = $apkSha
     notes = @(
-        "Безлимитный офлайн-конструктор HTML в APK под Windows (.exe) и Android (.apk): неограниченное число проектов и сборок без облака и ограничений",
-        "Сохранение проектов с постоянным ключом подписи RSA-2048 (v1 + v2): смена версии (+0.1 / +1.0, автоинкремент Version Code) и пересборка устанавливают обновление поверх старого приложения без потери данных",
-        "Студия иконки (загрузка PNG/JPG или генератор с градиентом), многофайловые веб-проекты (HTML/CSS/JS/папки/ZIP), режим URL с офлайн-заглушкой, разрешения AndroidManifest и живой мобильный предпросмотр",
-        "Кроссплатформенный перенос проектов (.apkforge.zip) с сохранением ключа между Windows и Android, GPU-воронка Funnel Warp, перетаскивание 1:1 и умный установщик с SHA-256"
+        "Блок «Что сейчас собирается в APK» с выбором проекта и быстрыми кнопками «Выбрать HTML-файл → в APK» и «Выбрать папку сайта → в APK»",
+        "Полноценный живой Chromium-предпросмотр (Edge WebView2) на Windows и полноэкранный предпросмотр на Android",
+        "Исправлены запуск ApkForge.apk на Android (Not Found, Android 7.0+ API 24+, иконки -v4, права установки) и все кнопки удаления проектов и файлов",
+        "Обновлённая графика и анимации (GlassComboBox, SVG-иконки, 5 этапов сборки), мягкие тихие звуки, окно Opt-In при первом запуске и команда /sendlogs"
     )
     notes_en = @(
-        "Unlimited offline HTML-to-APK builder for Windows (.exe) and Android (.apk): zero project or build limits, 100% local compilation",
-        "Persistent saved projects with dedicated RSA-2048 signing keys (v1 + v2): bump version (+0.1 / +1.0 with Version Code increment) and rebuild seamless in-place Android updates without losing app data",
-        "Built-in Icon Studio (PNG/JPG upload or custom gradient badge generator), multi-file web projects (HTML/CSS/JS/folders/ZIP), URL wrapper with offline fallback, binary AndroidManifest permissions, and live mobile preview",
-        "Portable cross-platform project archives (.apkforge.zip) preserving signing keys between Windows and Android, GPU Funnel Warp window transitions, 1:1 DragMove, and SHA-256 verified installer"
+        "Selected Project for APK Conversion panel with custom GlassComboBox selector and one-click Pick HTML File / Pick Site Folder buttons",
+        "Rebuilt live Chromium preview (Edge WebView2) on Windows with window.ApkForge bridge plus fullscreen native preview on Android",
+        "Fixed ApkForge.apk launch on Android (Not Found, Android 7.0+ API 24+, -v4 icons, install permission) and all project/file Delete buttons",
+        "Upgraded glass visuals & animations, whisper-quiet UI sounds, first-launch Opt-In consent dialog, and detailed anonymous action logs (/sendlogs)"
     )
     files = @(
         [ordered]@{

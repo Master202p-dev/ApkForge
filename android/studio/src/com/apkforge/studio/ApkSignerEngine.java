@@ -15,7 +15,6 @@ import java.security.SecureRandom;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -468,11 +467,48 @@ public final class ApkSignerEngine {
         return out;
     }
 
+    private static final char[] B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".toCharArray();
+
+    /** Pure Java Base64 encoder compatible with Android API 24+ (no java.util.Base64 API 26 requirement). */
     public static String b64Encode(byte[] data) {
-        return Base64.getEncoder().encodeToString(data);
+        StringBuilder sb = new StringBuilder(((data.length + 2) / 3) * 4);
+        int i = 0;
+        while (i < data.length) {
+            int b0 = data[i++] & 0xFF;
+            boolean has1 = i < data.length;
+            int b1 = has1 ? (data[i++] & 0xFF) : 0;
+            boolean has2 = i < data.length;
+            int b2 = has2 ? (data[i++] & 0xFF) : 0;
+            sb.append(B64_CHARS[b0 >>> 2]);
+            sb.append(B64_CHARS[((b0 & 0x03) << 4) | (b1 >>> 4)]);
+            sb.append(has1 ? B64_CHARS[((b1 & 0x0F) << 2) | (b2 >>> 6)] : '=');
+            sb.append(has2 ? B64_CHARS[b2 & 0x3F] : '=');
+        }
+        return sb.toString();
     }
 
+    /** Pure Java Base64 decoder compatible with Android API 24+. */
     public static byte[] b64Decode(String s) {
-        return Base64.getDecoder().decode(s);
+        if (s == null) return new byte[0];
+        ByteArrayOutputStream out = new ByteArrayOutputStream((s.length() * 3) / 4);
+        int val = 0, bits = -8;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            int d;
+            if (c >= 'A' && c <= 'Z') d = c - 'A';
+            else if (c >= 'a' && c <= 'z') d = c - 'a' + 26;
+            else if (c >= '0' && c <= '9') d = c - '0' + 52;
+            else if (c == '+') d = 62;
+            else if (c == '/') d = 63;
+            else if (c == '=') break;
+            else continue;
+            val = (val << 6) | d;
+            bits += 6;
+            if (bits >= 0) {
+                out.write((val >>> bits) & 0xFF);
+                bits -= 8;
+            }
+        }
+        return out.toByteArray();
     }
 }

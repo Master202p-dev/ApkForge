@@ -40,9 +40,15 @@
   --nav-bg: rgba(242,246,244,0.94);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, Roboto, "Segoe UI", sans-serif; }
+html, body {
+  margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, Roboto, "Segoe UI", sans-serif;
+  background-image: radial-gradient(circle at 92% 6%, rgba(16,185,129,0.13), transparent 45%), radial-gradient(circle at 8% 92%, rgba(14,165,233,0.09), transparent 45%);
+}
 body { display: flex; flex-direction: column; overflow: hidden; }
 .num { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
 
 /* Top Bar (no RU|EN switcher here — language lives strictly in Settings!) */
 .topbar {
@@ -56,13 +62,32 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 /* Scrollable Workspace */
 .main { flex: 1; overflow-y: auto; padding: 14px 14px 86px; }
 .view { display: none; }
-.view.active { display: block; animation: fadeIn 180ms var(--ease); }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.view.active { display: block; animation: fadeIn 210ms var(--ease); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* Cards & Buttons (5-phase tactile response) */
 .card {
-  background: var(--surface); border: 1px solid var(--border); border-top-color: var(--border-top);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface) 100%);
+  border: 1px solid var(--border); border-top-color: var(--border-top);
   border-radius: 16px; padding: 14px; margin-bottom: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+}
+.flow-box {
+  display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px;
+  background: var(--code-bg); border: 1px solid var(--border); margin-bottom: 10px;
+}
+.flow-arrow {
+  width: 28px; height: 28px; border-radius: 14px; flex-shrink: 0; display: grid; place-items: center;
+  background: rgba(16,185,129,0.18); border: 1px solid rgba(52,211,153,0.42); color: var(--accent-hi); font-weight: 800;
+}
+.stage-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+.schip {
+  font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  background: var(--code-bg); border: 1px solid var(--border); color: var(--dim); opacity: 0.55;
+  transition: all 220ms var(--ease);
+}
+.schip.done {
+  opacity: 1; background: rgba(16,185,129,0.16); border-color: rgba(52,211,153,0.45); color: var(--accent-hi);
 }
 .card-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
 
@@ -203,11 +228,11 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
       </div>
       <div class="file-bar" id="fileBar"></div>
       <div class="row-wrap" style="margin-bottom:10px;">
-        <button class="btn sm" id="btnAddFile">+ Файл</button>
-        <button class="btn sm" id="btnPickAsset">Импорт файла</button>
-        <button class="btn sm" id="btnPickZip">Импорт ZIP</button>
-        <button class="btn sm" id="btnSaveCode">Сохранить</button>
-        <button class="btn sm danger" id="btnDelFile">Удалить</button>
+        <button class="btn sm" id="btnAddFile" data-i18n="addFile">+ Файл</button>
+        <button class="btn sm" id="btnPickAsset" data-i18n="impFile">Импорт файла</button>
+        <button class="btn sm" id="btnPickZip" data-i18n="impZip">Импорт ZIP</button>
+        <button class="btn sm" id="btnSaveCode" data-i18n="saveBtn">Сохранить</button>
+        <button class="btn sm danger" id="btnDelFile" data-i18n="delBtn">Удалить</button>
       </div>
       <textarea class="code" id="codeEditor" spellcheck="false"></textarea>
     </div>
@@ -215,7 +240,10 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
     <div class="card">
       <div class="card-title">
         <span data-i18n="previewTitle">Живой предпросмотр</span>
-        <button class="btn sm" id="btnRefreshPreview">Обновить</button>
+        <div class="row">
+          <button class="btn sm" id="btnFullPreview" data-i18n="fullPrevBtn">На весь экран</button>
+          <button class="btn sm" id="btnRefreshPreview" data-i18n="refreshBtn">Обновить</button>
+        </div>
       </div>
       <div class="preview-box"><iframe id="previewFrame"></iframe></div>
     </div>
@@ -229,8 +257,8 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
         <img id="cfgIconImg" class="prj-icon" style="width:64px;height:64px;border-radius:16px;" alt="" />
         <div class="col" style="flex:1;">
           <div class="row">
-            <button class="btn sm" id="btnPickIcon" style="flex:1">Выбрать PNG/JPG</button>
-            <button class="btn sm" id="btnGenIcon" style="flex:1">Сгенерировать</button>
+            <button class="btn sm" id="btnPickIcon" style="flex:1" data-i18n="pickIcon">Выбрать PNG/JPG</button>
+            <button class="btn sm" id="btnGenIcon" style="flex:1" data-i18n="genIcon">Сгенерировать</button>
           </div>
           <div class="row">
             <input type="text" id="inIconLetter" value="A" maxlength="2" style="width:58px;text-align:center;" />
@@ -244,9 +272,9 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
       <div class="row">
         <div class="field" style="flex:1;"><label data-i18n="orientation">Ориентация</label>
           <select id="inOrient">
-            <option value="auto">Авто</option>
-            <option value="portrait">Портретная</option>
-            <option value="landscape">Альбомная</option>
+            <option value="auto" data-i18n="oriAuto">Авто</option>
+            <option value="portrait" data-i18n="oriPort">Портретная</option>
+            <option value="landscape" data-i18n="oriLand">Альбомная</option>
           </select>
         </div>
         <div class="field" style="flex:1;"><label data-i18n="statusColor">Цвет статус-бара</label><input type="text" id="inStatusColor" value="#0B1110" /></div>
@@ -267,11 +295,31 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
       <label class="toggle-row"><span>VIBRATE</span><input type="checkbox" id="chkVib" /></label>
     </div>
 
-    <button class="btn primary full" id="btnSaveCfg">Сохранить настройки</button>
+    <button class="btn primary full" id="btnSaveCfg" data-i18n="saveCfg">Сохранить настройки</button>
   </section>
 
   <!-- 4. BUILD & VERSION UPDATES -->
   <section class="view" id="view-build">
+    <div class="card">
+      <div class="card-title"><span data-i18n="buildTargetLbl">Что сейчас собирается в APK</span></div>
+      <div class="field">
+        <label data-i18n="pickPrjApk">Проект для конвертации в APK</label>
+        <select id="selBuildProject"></select>
+      </div>
+      <div class="flow-box">
+        <img id="buildSrcIcon" class="prj-icon" style="width:40px;height:40px;border-radius:10px;" alt="" />
+        <div style="flex:1;min-width:0;">
+          <div id="buildSrcInfo" style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+          <div id="buildOutInfo" class="num" style="font-size:11.5px;color:var(--accent-hi);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+        </div>
+        <div class="flow-arrow">→</div>
+      </div>
+      <div class="row">
+        <button class="btn sm" style="flex:1" id="btnBuildPickHtml" data-i18n="pickHtmlBtn">Выбрать HTML</button>
+        <button class="btn sm" style="flex:1" id="btnBuildPickZip" data-i18n="pickZipBtn">Выбрать ZIP</button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title"><span data-i18n="verTitle">Версия и пересборка (обновление)</span><span class="badge num" id="verBadge">v1.0 • #1</span></div>
       <div class="row">
@@ -279,15 +327,18 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
         <div class="field" style="flex:1;"><label>Version Code</label><input type="number" id="inVerCode" class="num" min="1" /></div>
       </div>
       <div class="row" style="margin-bottom:10px;">
-        <button class="btn sm" style="flex:1" id="btnBumpMinor">+0.1 Обновить</button>
-        <button class="btn sm" style="flex:1" id="btnBumpMajor">+1.0 Крупная</button>
+        <button class="btn sm" style="flex:1" id="btnBumpMinor" data-i18n="bumpMin">+0.1 Обновить</button>
+        <button class="btn sm" style="flex:1" id="btnBumpMajor" data-i18n="bumpMaj">+1.0 Крупная</button>
       </div>
       <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:12px;" data-i18n="keyNote">
         У проекта постоянный RSA-2048 ключ и Package ID: при поднятии версии новый APK устанавливается поверх старого без потери данных.
       </div>
       <button class="btn primary full" id="btnBuildApk" style="min-height:46px;font-size:15px;">Собрать и подписать APK</button>
       <button class="btn full" id="btnBumpAndBuild" style="margin-top:8px;">Поднять версию (+0.1) и пересобрать</button>
-      <div id="buildStatus" style="margin-top:10px;font-size:12.5px;color:var(--accent-hi);"></div>
+      <div class="stage-chips" id="stageChips">
+        <span class="schip">AXML</span><span class="schip">Icons 5×</span><span class="schip">HTML</span><span class="schip">ZIP Align</span><span class="schip">RSA v1+v2</span>
+      </div>
+      <div id="buildStatus" style="margin-top:6px;font-size:12.5px;color:var(--accent-hi);"></div>
     </div>
 
     <div class="card">
@@ -315,16 +366,29 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
     <div class="card">
       <div class="card-title" data-i18n="prjActions">Действия с текущим проектом</div>
       <div class="col">
-        <button class="btn" id="btnExportZip">Экспорт проекта (.apkforge.zip)</button>
-        <button class="btn" id="btnDupProject">Дублировать проект</button>
-        <button class="btn danger" id="btnDelProject">Удалить проект</button>
+        <button class="btn" id="btnExportZip" data-i18n="expPrj">Экспорт проекта (.apkforge.zip)</button>
+        <button class="btn" id="btnDupProject" data-i18n="dupPrj">Дублировать проект</button>
+        <button class="btn danger" id="btnDelProject" data-i18n="delPrj">Удалить проект</button>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-title" data-i18n="sndTitle">Звуки интерфейса</div>
+      <label class="toggle-row"><span data-i18n="sndToggle">Мягкие тихие звуки кликов и сборки</span><input type="checkbox" id="chkSound" checked /></label>
+      <button class="btn sm" id="btnSoundTest" style="margin-top:8px;" data-i18n="sndTest">Проверить звук</button>
     </div>
     <div class="card">
       <div class="card-title" data-i18n="telTitle">Анонимная диагностика (Opt-In)</div>
       <label class="toggle-row"><span data-i18n="telToggle">Отправлять анонимную диагностику и отчёты о вылетах</span><input type="checkbox" id="chkTelemetry" /></label>
       <div style="font-size:12px;color:var(--muted);line-height:1.45;margin:6px 0 10px;" data-i18n="telSub">Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных.</div>
-      <button class="btn sm" id="btnTelPreview" data-i18n="telWhat">Что именно отправляется?</button>
+      <div class="row" style="flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn sm" id="btnTelPreview" data-i18n="telWhat">Что именно отправляется?</button>
+        <button class="btn sm" id="btnViewLogs" data-i18n="viewLogsBtn">Посмотреть лог действий</button>
+      </div>
+      <div class="row" style="margin-bottom:6px;">
+        <input type="text" id="inpLogCmd" placeholder="/sendlogs" style="flex:1;padding:9px 11px;font-family:monospace;font-size:13px;" />
+        <button class="btn primary sm" id="btnSendLogs" data-i18n="sendLogsBtn">Отправить в Discord</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.4;" data-i18n="logsCmdHint">Команда: введите /sendlogs и нажмите кнопку — анонимный журнал действий улетит в Discord.</div>
     </div>
     <div class="card">
       <div class="card-title" data-i18n="aboutTitle">О программе</div>
@@ -365,26 +429,61 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
     <div class="field"><label data-i18n="appName">Название приложения</label><input type="text" id="newPrjName" value="My WebApp" /></div>
     <div class="field"><label data-i18n="templateLbl">Шаблон</label>
       <select id="newPrjTpl">
-        <option value="blank">HTML5 Стартовый</option>
-        <option value="clicker">Игра-кликер</option>
-        <option value="notes">Список задач</option>
-        <option value="url">Обёртка сайта (URL)</option>
+        <option value="blank" data-i18n="tplBlank">HTML5 Стартовый</option>
+        <option value="clicker" data-i18n="tplClicker">Игра-кликер</option>
+        <option value="notes" data-i18n="tplNotes">Список задач</option>
+        <option value="url" data-i18n="tplUrl">Обёртка сайта (URL)</option>
       </select>
     </div>
     <div class="row" style="margin-top:12px;">
-      <button class="btn" style="flex:1" id="btnCancelNew">Отмена</button>
-      <button class="btn primary" style="flex:1" id="btnCreateConfirm">Создать</button>
+      <button class="btn" style="flex:1" id="btnCancelNew" data-i18n="cancelBtn">Отмена</button>
+      <button class="btn primary" style="flex:1" id="btnCreateConfirm" data-i18n="createBtn">Создать</button>
     </div>
   </div>
 </div>
 
 <div class="modal-bg" id="telModal">
   <div class="modal">
-    <div class="card-title" data-i18n="telWhat">Что именно отправляется?</div>
+    <div class="card-title" id="telModalTitle" data-i18n="telWhat">Что именно отправляется?</div>
     <pre id="telJsonPre" style="margin:0 0 12px;padding:10px;border-radius:10px;background:var(--code-bg);border:1px solid var(--border);font-size:11px;max-height:260px;overflow:auto;white-space:pre-wrap;color:var(--muted);"></pre>
     <div class="row">
       <button class="btn" style="flex:1" id="btnTelCopy">Copy JSON</button>
       <button class="btn primary" style="flex:1" id="btnTelClose">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="consentModal">
+  <div class="modal">
+    <div class="card-title" data-i18n="consentTitle">Анонимная диагностика (Opt-In)</div>
+    <div style="font-size:13px;color:var(--text);line-height:1.45;margin-bottom:10px;" data-i18n="consentDesc">Разрешить ApkForge вести анонимный журнал действий и отправлять отчёты о вылетах и сборках для быстрого исправления ошибок?</div>
+    <label class="toggle-row" style="margin-bottom:6px;"><span data-i18n="telToggle">Отправлять анонимную диагностику и отчёты о вылетах</span><input type="checkbox" id="chkConsentOptIn" /></label>
+    <div style="font-size:11.5px;color:var(--muted);line-height:1.4;margin-bottom:12px;" data-i18n="telSub">Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных.</div>
+    <div class="row">
+      <button class="btn sm" id="btnConsentWhat" data-i18n="telWhat">Что именно отправляется?</button>
+      <button class="btn primary" style="flex:1" id="btnConsentSave" data-i18n="consentSave">Сохранить и продолжить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="confirmModal">
+  <div class="modal">
+    <div class="card-title" id="confirmTitle">Подтверждение</div>
+    <div id="confirmMsg" style="font-size:13.5px;color:var(--text);line-height:1.45;margin-bottom:14px;"></div>
+    <div class="row">
+      <button class="btn" style="flex:1" id="btnConfirmCancel" data-i18n="cancelBtn">Отмена</button>
+      <button class="btn danger" style="flex:1" id="btnConfirmOk" data-i18n="delBtn">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="promptModal">
+  <div class="modal">
+    <div class="card-title" id="promptTitle">Новый файл</div>
+    <div class="field"><label id="promptLabel">Имя файла (style.css, app.js)</label><input type="text" id="promptInput" value="app.js" /></div>
+    <div class="row" style="margin-top:12px;">
+      <button class="btn" style="flex:1" id="btnPromptCancel" data-i18n="cancelBtn">Отмена</button>
+      <button class="btn primary" style="flex:1" id="btnPromptOk" data-i18n="createBtn">Создать</button>
     </div>
   </div>
 </div>
@@ -410,7 +509,27 @@ const I18N = {
     btnBumpBuild:'Поднять версию (+0.1) и пересобрать', btnInstall:'Установить APK', btnShare:'Поделиться',
     saved:'Сохранено', building:'Сборка и подпись APK (v1 + v2)...', builtOk:'APK готов!', noBuilds:'Пока нет сборок',
     telTitle:'Анонимная диагностика (Opt-In)', telToggle:'Отправлять анонимную диагностику и отчёты о вылетах',
-    telSub:'Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных.', telWhat:'Что именно отправляется?'
+    telSub:'Помогает быстрее чинить баги. Без файлов, ссылок, путей и личных данных.', telWhat:'Что именно отправляется?',
+    addFile:'+ Файл', impFile:'Импорт файла', impZip:'Импорт ZIP', saveBtn:'Сохранить', delBtn:'Удалить файл', refreshBtn:'Обновить',
+    confirmDelPrj:'Удалить проект и все его файлы?', confirmDelFile:'Удалить выбранный файл из проекта?',
+    confirmClearIdx:'Главный файл index.html нельзя удалить полностью. Очистить его содержимое?',
+    prjDeleted:'Проект удалён', fileDeleted:'Файл удалён', fileCleared:'index.html очищен',
+    freshPrjName:'Новый проект', newFileTitle:'Новый файл', newFileLbl:'Имя файла (например style.css или app.js)',
+    pickIcon:'Выбрать PNG/JPG', genIcon:'Сгенерировать', oriAuto:'Авто', oriPort:'Портретная', oriLand:'Альбомная',
+    saveCfg:'Сохранить настройки', bumpMin:'+0.1 Обновить', bumpMaj:'+1.0 Крупная',
+    expPrj:'Экспорт проекта (.apkforge.zip)', dupPrj:'Дублировать проект', delPrj:'Удалить проект',
+    tplBlank:'HTML5 Стартовый', tplClicker:'Игра-кликер', tplNotes:'Список задач', tplUrl:'Обёртка сайта (URL)',
+    cancelBtn:'Отмена', createBtn:'Создать', fullPrevBtn:'На весь экран',
+    buildTargetLbl:'Что сейчас собирается в APK', pickPrjApk:'Проект для конвертации в APK',
+    pickHtmlBtn:'Выбрать HTML', pickZipBtn:'Выбрать ZIP',
+    sndTitle:'Звуки интерфейса', sndToggle:'Мягкие тихие звуки кликов и сборки', sndTest:'Проверить звук',
+    consentTitle:'Анонимная диагностика (Opt-In)',
+    consentDesc:'Разрешить ApkForge вести анонимный журнал действий и отправлять отчёты о вылетах и сборках для быстрого исправления ошибок?',
+    consentSave:'Сохранить и продолжить',
+    viewLogsBtn:'Посмотреть лог действий', sendLogsBtn:'Отправить в Discord',
+    logsCmdHint:'Команда: введите /sendlogs и нажмите кнопку — анонимный журнал действий улетит в Discord.',
+    logsSending:'Отправка лога в Discord...', logsSentOk:'Лог действий отправлен в Discord!',
+    logsSentFail:'Не удалось отправить лог (проверьте сеть).'
   },
   en: {
     navProjects:'Projects', navCode:'Code', navConfig:'APK', navBuild:'Build', navSettings:'Settings',
@@ -429,11 +548,130 @@ const I18N = {
     btnBumpBuild:'Bump Version (+0.1) & Rebuild', btnInstall:'Install APK', btnShare:'Share',
     saved:'Saved', building:'Compiling & signing APK (v1 + v2)...', builtOk:'APK ready!', noBuilds:'No builds yet',
     telTitle:'Anonymous Diagnostics (Opt-In)', telToggle:'Send anonymous diagnostics & crash reports',
-    telSub:'Helps fix bugs faster. No files, URLs, paths, or personal data.', telWhat:'What is sent?'
+    telSub:'Helps fix bugs faster. No files, URLs, paths, or personal data.', telWhat:'What is sent?',
+    addFile:'+ File', impFile:'Import File', impZip:'Import ZIP', saveBtn:'Save', delBtn:'Delete File', refreshBtn:'Refresh',
+    confirmDelPrj:'Delete this project and all its files?', confirmDelFile:'Delete the selected file from this project?',
+    confirmClearIdx:'Main file index.html cannot be removed. Clear its contents instead?',
+    prjDeleted:'Project deleted', fileDeleted:'File deleted', fileCleared:'index.html cleared',
+    freshPrjName:'New Project', newFileTitle:'New File', newFileLbl:'Filename (e.g. style.css or app.js)',
+    pickIcon:'Pick PNG/JPG', genIcon:'Generate', oriAuto:'Auto', oriPort:'Portrait', oriLand:'Landscape',
+    saveCfg:'Save Settings', bumpMin:'+0.1 Update', bumpMaj:'+1.0 Major',
+    expPrj:'Export Project (.apkforge.zip)', dupPrj:'Duplicate Project', delPrj:'Delete Project',
+    tplBlank:'HTML5 Starter', tplClicker:'Clicker Game', tplNotes:'Task List', tplUrl:'Website Wrapper (URL)',
+    cancelBtn:'Cancel', createBtn:'Create', fullPrevBtn:'Fullscreen',
+    buildTargetLbl:'Selected Project for APK', pickPrjApk:'Project to convert into APK',
+    pickHtmlBtn:'Pick HTML', pickZipBtn:'Pick ZIP',
+    sndTitle:'Interface Sounds', sndToggle:'Soft, quiet feedback sounds on taps & builds', sndTest:'Test Sound',
+    consentTitle:'Anonymous Diagnostics (Opt-In)',
+    consentDesc:'Allow ApkForge to record an anonymous action log and send crash/build diagnostics to help fix bugs faster?',
+    consentSave:'Save & Continue',
+    viewLogsBtn:'View Action Log', sendLogsBtn:'Send to Discord',
+    logsCmdHint:'Command: enter /sendlogs and tap Send — anonymous action log goes straight to Discord.',
+    logsSending:'Sending action log to Discord...', logsSentOk:'Action log sent to Discord!',
+    logsSentFail:'Could not send action log (check network).'
   }
 };
 
-let state = { lang: 'ru', theme: 'dark', telemetryEnabled: false, version: '1.0', projects: [], current: null, files: [], activeFile: 'index.html', busy: false };
+let state = { lang: 'ru', theme: 'dark', soundEnabled: true, telemetryEnabled: false, telemetryPromptShown: false, activeTab: 'projects', version: '1.0', projects: [], current: null, files: [], activeFile: 'index.html', busy: false };
+
+function persistSettings(){
+  NativeStudio.saveSettings(JSON.stringify({
+    lang: state.lang,
+    theme: state.theme,
+    soundEnabled: state.soundEnabled,
+    telemetryEnabled: state.telemetryEnabled,
+    telemetryPromptShown: state.telemetryPromptShown
+  }));
+  syncTelemetryContext();
+}
+function recordAct(action, ok, ms, detail){
+  try { if (NativeStudio.recordAction) NativeStudio.recordAction(action, ok !== false, ms || 0, detail || ''); } catch (e) {}
+}
+function syncTelemetryContext(){
+  try {
+    if (!NativeStudio.updateTelemetryContext) return;
+    const p = state.current;
+    let totalBytes = 0;
+    (state.files || []).forEach(f => totalBytes += (f.size || 0));
+    const perms = [];
+    if (p) {
+      if (p.permInternet !== false) perms.push('NET');
+      if (p.permVibrate !== false) perms.push('VIB');
+      if (p.permCamera) perms.push('CAM');
+      if (p.permAudio) perms.push('MIC');
+      if (p.permLocation) perms.push('GPS');
+    }
+    NativeStudio.updateTelemetryContext(
+      state.activeTab || 'projects',
+      state.theme || 'dark',
+      !!state.soundEnabled,
+      (state.projects || []).length,
+      p ? (p.mode || 'local') : 'local',
+      (state.files || []).length + 'f / ' + fmtSize(totalBytes),
+      p ? ('v' + (p.versionName || '1.0') + '#' + (p.versionCode || 1)) : '',
+      p && p.builds ? p.builds.length : 0,
+      perms.join(',')
+    );
+  } catch (e) {}
+}
+
+let _confirmCb = null;
+function openConfirm(title, msg, okText, cb){
+  $('confirmTitle').textContent = title;
+  $('confirmMsg').textContent = msg;
+  $('btnConfirmOk').textContent = okText || t('delBtn');
+  _confirmCb = cb;
+  $('confirmModal').classList.add('show');
+}
+$('btnConfirmCancel').onclick = () => { _confirmCb = null; $('confirmModal').classList.remove('show'); };
+$('btnConfirmOk').onclick = () => {
+  const fn = _confirmCb; _confirmCb = null;
+  $('confirmModal').classList.remove('show');
+  if (fn) fn();
+};
+
+let _promptCb = null;
+function openPrompt(title, label, initial, cb){
+  $('promptTitle').textContent = title;
+  $('promptLabel').textContent = label;
+  $('promptInput').value = initial || '';
+  _promptCb = cb;
+  $('promptModal').classList.add('show');
+  setTimeout(() => $('promptInput').focus(), 80);
+}
+$('btnPromptCancel').onclick = () => { _promptCb = null; $('promptModal').classList.remove('show'); };
+$('btnPromptOk').onclick = () => {
+  const val = ($('promptInput').value || '').trim();
+  const fn = _promptCb; _promptCb = null;
+  $('promptModal').classList.remove('show');
+  if (fn && val) fn(val);
+};
+
+// Whisper-quiet procedural Web Audio API synthesizer (no external files, never loud)
+let _actx = null;
+function playSfx(kind, force){
+  if (!force && !state.soundEnabled) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!_actx) _actx = new AC();
+    if (_actx.state === 'suspended') _actx.resume();
+    const now = _actx.currentTime;
+    const tone = (freq, start, dur, gainVal) => {
+      const o = _actx.createOscillator(), g = _actx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq, now + start);
+      g.gain.setValueAtTime(0.0001, now + start);
+      g.gain.linearRampToValueAtTime(gainVal, now + start + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      o.connect(g); g.connect(_actx.destination);
+      o.start(now + start); o.stop(now + start + dur + 0.02);
+    };
+    if (kind === 'tap') tone(610, 0, 0.038, 0.045);
+    else if (kind === 'save') { tone(523.25, 0, 0.06, 0.05); tone(783.99, 0.035, 0.075, 0.055); }
+    else if (kind === 'ok') { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.055, 0.16, 0.06)); }
+    else if (kind === 'err') { tone(230, 0, 0.08, 0.055); tone(185, 0.07, 0.10, 0.055); }
+  } catch (e) {}
+}
 
 const $ = id => document.getElementById(id);
 function t(k){ return (I18N[state.lang] || I18N.ru)[k] || k; }
@@ -455,15 +693,19 @@ function applyLangAndTheme(){
 }
 
 function switchTab(tab){
+  const prev = state.activeTab;
+  state.activeTab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  syncTelemetryContext();
+  if (prev !== tab) recordAct('tab_open', true, 0, prev + ' -> ' + tab);
   if (tab === 'code') refreshPreview();
 }
 
-function reloadProjects(selectId){
+function reloadProjects(selectId, afterDelete){
   state.projects = JSON.parse(NativeStudio.listProjects() || '[]');
   if (state.projects.length === 0) {
-    const p = JSON.parse(NativeStudio.createProject('My First App', 'blank'));
+    const p = JSON.parse(NativeStudio.createProject(afterDelete ? t('freshPrjName') : 'My First App', 'blank'));
     state.projects = [p];
   }
   const target = selectId ? state.projects.find(p => p.id === selectId) : (state.current ? state.projects.find(p => p.id === state.current.id) : state.projects[0]);
@@ -471,12 +713,15 @@ function reloadProjects(selectId){
 }
 
 function selectProject(p){
+  const changed = state.current && p && state.current.id !== p.id;
   state.current = p;
   $('hdrProject').textContent = p.appName + ' · v' + p.versionName;
   renderProjectList();
   populateFields();
   loadProjectFiles();
   renderBuilds();
+  syncTelemetryContext();
+  if (changed) recordAct('project_select', true, 0, 'mode=' + (p.mode || 'local') + ' v' + p.versionName + '#' + p.versionCode);
 }
 
 function renderProjectList(){
@@ -485,7 +730,19 @@ function renderProjectList(){
   state.projects.forEach(p => {
     const div = document.createElement('div');
     div.className = 'prj-item' + (state.current && state.current.id === p.id ? ' selected' : '');
-    div.innerHTML = `<img class="prj-icon" src="${p.iconDataUrl||''}" alt=""/><div class="prj-meta"><div class="prj-name">${esc(p.appName)}</div><div class="prj-sub">${esc(p.packageId)}</div></div><span class="badge num">v${esc(p.versionName)}</span>`;
+    div.innerHTML = `<img class="prj-icon" src="${p.iconDataUrl||''}" alt=""/><div class="prj-meta"><div class="prj-name">${esc(p.appName)}</div><div class="prj-sub">${esc(p.packageId)}</div></div><span class="badge num">v${esc(p.versionName)}</span><button class="btn danger sm" style="padding:6px 10px;min-width:32px;" title="Delete" aria-label="Delete">✕</button>`;
+    const delBtn = div.querySelector('button');
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      openConfirm(t('delPrj'), t('confirmDelPrj') + ' (' + p.appName + ')', t('delPrj'), () => {
+        NativeStudio.deleteProject(p.id);
+        recordAct('project_delete', true, 0, 'remaining=' + Math.max(0, state.projects.length - 1));
+        if (state.current && state.current.id === p.id) state.current = null;
+        reloadProjects(null, true);
+        playSfx('save');
+        toast(t('prjDeleted'));
+      });
+    };
     div.onclick = () => { selectProject(p); switchTab('code'); };
     box.appendChild(div);
   });
@@ -588,8 +845,28 @@ function collectAndSaveProject(silent){
 }
 
 function renderBuilds(){
+  const sel = $('selBuildProject');
+  if (sel) {
+    sel.innerHTML = '';
+    state.projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.appName + ' (v' + p.versionName + ')';
+      if (state.current && state.current.id === p.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+  if (state.current) {
+    $('buildSrcIcon').src = state.current.iconDataUrl || '';
+    $('buildSrcInfo').textContent = state.current.mode === 'url' && state.current.startUrl
+      ? ('URL: ' + state.current.startUrl)
+      : (state.current.appName + ' · ' + (state.files.length || 1) + ' file(s)');
+    const slug = (state.current.appName || 'app').toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'app';
+    $('buildOutInfo').textContent = slug + '-v' + state.current.versionName + '-c' + state.current.versionCode + '.apk · RSA v1+v2';
+  }
   const box = $('buildHistory');
   const builds = (state.current && state.current.builds) ? state.current.builds : [];
+  document.querySelectorAll('#stageChips .schip').forEach(c => c.classList.toggle('done', builds.length > 0));
   $('buildCount').textContent = builds.length;
   if (!builds.length) {
     box.innerHTML = `<div style="color:var(--dim);font-size:13px;padding:10px 0;">${t('noBuilds')}</div>`;
@@ -630,7 +907,9 @@ window.onNativeBuildDone = function(rec){
   state.busy = false;
   $('btnBuildApk').disabled = false;
   $('btnBumpAndBuild').disabled = false;
+  document.querySelectorAll('#stageChips .schip').forEach(c => c.classList.add('done'));
   $('buildStatus').textContent = `${t('builtOk')} ${rec.fileName} (${fmtSize(rec.size)}, ${rec.elapsedMs} ms)`;
+  playSfx('ok');
   toast(t('builtOk'));
   reloadProjects(state.current.id);
 };
@@ -639,6 +918,7 @@ window.onNativeBuildError = function(err){
   $('btnBuildApk').disabled = false;
   $('btnBumpAndBuild').disabled = false;
   $('buildStatus').textContent = 'Error: ' + err;
+  playSfx('err');
   toast('Error: ' + err);
 };
 window.onNativeImportDone = function(){ loadProjectFiles(); refreshPreview(); toast(t('saved')); };
@@ -649,7 +929,22 @@ window.onNativeError = function(e){ toast('Error: ' + e); };
 function esc(s){ return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
 // Wire UI events
-document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => { playSfx('tap'); switchTab(b.dataset.tab); });
+$('selBuildProject').onchange = () => {
+  const pid = $('selBuildProject').value;
+  const p = state.projects.find(x => x.id === pid);
+  if (p) { playSfx('tap'); selectProject(p); }
+};
+$('btnBuildPickHtml').onclick = () => state.current && NativeStudio.pickAssetFile(state.current.id);
+$('btnBuildPickZip').onclick = () => state.current && NativeStudio.pickZipIntoWww(state.current.id);
+$('chkSound').onchange = () => {
+  state.soundEnabled = $('chkSound').checked;
+  persistSettings();
+  recordAct('sound_toggle', true, 0, state.soundEnabled ? 'on' : 'off');
+  if (state.soundEnabled) playSfx('save');
+  toast(t('saved'));
+};
+$('btnSoundTest').onclick = () => playSfx('ok', true);
 $('btnNewProject').onclick = () => $('newModal').classList.add('show');
 $('btnCancelNew').onclick = () => $('newModal').classList.remove('show');
 $('btnCreateConfirm').onclick = () => {
@@ -657,6 +952,7 @@ $('btnCreateConfirm').onclick = () => {
   const tpl = $('newPrjTpl').value;
   const p = JSON.parse(NativeStudio.createProject(n, tpl));
   $('newModal').classList.remove('show');
+  recordAct('project_create', true, 0, tpl);
   reloadProjects(p.id);
   switchTab('code');
 };
@@ -670,19 +966,52 @@ document.querySelectorAll('#segMode button').forEach(b => b.onclick = () => {
 });
 $('codeEditor').addEventListener('input', updateEditorStats);
 $('btnSaveCode').onclick = () => saveCurrentCode(false);
-$('btnRefreshPreview').onclick = () => { saveCurrentCode(true); refreshPreview(); };
+$('btnRefreshPreview').onclick = () => { saveCurrentCode(true); collectAndSaveProject(true); refreshPreview(); };
+$('btnFullPreview').onclick = () => {
+  if (!state.current) return;
+  saveCurrentCode(true);
+  collectAndSaveProject(true);
+  const url = (state.current.mode === 'url' && state.current.startUrl)
+    ? state.current.startUrl
+    : ('https://preview.apkforge.local/' + state.current.id + '/index.html?t=' + Date.now());
+  recordAct('preview_open', true, 0, state.current.mode || 'local');
+  NativeStudio.openNativePreview(state.current.appName + ' · v' + state.current.versionName, url);
+};
 $('btnAddFile').onclick = () => {
-  const name = prompt('Filename (e.g. style.css, app.js):', 'app.js');
-  if (!name || !state.current) return;
-  NativeStudio.writeWwwFile(state.current.id, name.trim(), '');
-  state.activeFile = name.trim();
-  loadProjectFiles();
+  if (!state.current) return;
+  openPrompt(t('newFileTitle'), t('newFileLbl'), 'app.js', (name) => {
+    NativeStudio.writeWwwFile(state.current.id, name, '');
+    state.activeFile = name;
+    const ext = name.includes('.') ? '.' + name.split('.').pop().toLowerCase() : 'none';
+    recordAct('code_file_add', true, 0, 'ext=' + ext);
+    loadProjectFiles();
+    syncTelemetryContext();
+    playSfx('save');
+  });
 };
 $('btnDelFile').onclick = () => {
-  if (!state.current || state.activeFile === 'index.html') return;
-  NativeStudio.deleteWwwFile(state.current.id, state.activeFile);
-  state.activeFile = 'index.html';
-  loadProjectFiles();
+  if (!state.current || !state.activeFile) return;
+  if (state.activeFile === 'index.html') {
+    openConfirm(t('delBtn'), t('confirmClearIdx'), t('delBtn'), () => {
+      NativeStudio.writeWwwFile(state.current.id, 'index.html', '<!doctype html>\n<html lang="ru">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>' + state.current.appName + '</title>\n</head>\n<body>\n  \n</body>\n</html>\n');
+      loadProjectFiles();
+      recordAct('code_file_clear', true, 0, 'ext=.html');
+      playSfx('save');
+      toast(t('fileCleared'));
+    });
+    return;
+  }
+  const targetFile = state.activeFile;
+  openConfirm(t('delBtn'), t('confirmDelFile') + ' (' + targetFile + ')', t('delBtn'), () => {
+    const ext = targetFile.includes('.') ? '.' + targetFile.split('.').pop().toLowerCase() : 'none';
+    NativeStudio.deleteWwwFile(state.current.id, targetFile);
+    state.activeFile = 'index.html';
+    recordAct('code_file_delete', true, 0, 'ext=' + ext);
+    loadProjectFiles();
+    syncTelemetryContext();
+    playSfx('save');
+    toast(t('fileDeleted'));
+  });
 };
 $('btnPickAsset').onclick = () => state.current && NativeStudio.pickAssetFile(state.current.id);
 $('btnPickZip').onclick = () => state.current && NativeStudio.pickZipIntoWww(state.current.id);
@@ -699,15 +1028,19 @@ $('btnBumpMinor').onclick = () => {
   if (!state.current) return;
   collectAndSaveProject(true);
   const p = JSON.parse(NativeStudio.bumpVersion(state.current.id, 'minor'));
+  recordAct('bump_version', true, 0, 'minor');
   reloadProjects(p.id);
   toast('v' + p.versionName + ' (#' + p.versionCode + ')');
+  playSfx('save');
 };
 $('btnBumpMajor').onclick = () => {
   if (!state.current) return;
   collectAndSaveProject(true);
   const p = JSON.parse(NativeStudio.bumpVersion(state.current.id, 'major'));
+  recordAct('bump_version', true, 0, 'major');
   reloadProjects(p.id);
   toast('v' + p.versionName + ' (#' + p.versionCode + ')');
+  playSfx('save');
 };
 $('btnBuildApk').onclick = triggerBuild;
 $('btnBumpAndBuild').onclick = () => {
@@ -722,22 +1055,68 @@ $('btnBumpAndBuild').onclick = () => {
 
 document.querySelectorAll('#segLang button').forEach(b => b.onclick = () => {
   state.lang = b.dataset.lang;
-  NativeStudio.saveSettings(JSON.stringify({ lang: state.lang, theme: state.theme, telemetryEnabled: state.telemetryEnabled }));
+  persistSettings();
+  recordAct('lang_change', true, 0, state.lang);
   applyLangAndTheme();
 });
 document.querySelectorAll('#segTheme button').forEach(b => b.onclick = () => {
   state.theme = b.dataset.theme;
-  NativeStudio.saveSettings(JSON.stringify({ lang: state.lang, theme: state.theme, telemetryEnabled: state.telemetryEnabled }));
+  persistSettings();
+  recordAct('theme_change', true, 0, state.theme);
   applyLangAndTheme();
 });
 $('chkTelemetry').onchange = () => {
   state.telemetryEnabled = $('chkTelemetry').checked;
-  NativeStudio.saveSettings(JSON.stringify({ lang: state.lang, theme: state.theme, telemetryEnabled: state.telemetryEnabled }));
+  state.telemetryPromptShown = true;
+  persistSettings();
   toast(t('saved'));
 };
 $('btnTelPreview').onclick = () => {
+  $('telModalTitle').textContent = t('telWhat');
   $('telJsonPre').textContent = NativeStudio.getTelemetrySample();
   $('telModal').classList.add('show');
+};
+$('btnViewLogs').onclick = () => {
+  $('telModalTitle').textContent = t('viewLogsBtn');
+  $('telJsonPre').textContent = NativeStudio.getActionLogJson ? NativeStudio.getActionLogJson() : '{}';
+  $('telModal').classList.add('show');
+};
+function triggerSendActionLogs(trigger){
+  $('btnSendLogs').disabled = true;
+  toast(t('logsSending'));
+  if (NativeStudio.sendActionLogAsync) NativeStudio.sendActionLogAsync(trigger || 'mobile_send_logs');
+}
+window.onNativeLogsSent = (ok) => {
+  $('btnSendLogs').disabled = false;
+  if (ok) { playSfx('ok'); toast(t('logsSentOk')); }
+  else { playSfx('err'); toast(t('logsSentFail')); }
+};
+$('btnSendLogs').onclick = () => {
+  const v = ($('inpLogCmd').value || '').trim().toLowerCase();
+  $('inpLogCmd').value = '';
+  triggerSendActionLogs(v === '/sendlogs' || v === '/logs' ? 'cmd_sendlogs' : 'settings_send_logs');
+};
+$('inpLogCmd').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const v = ($('inpLogCmd').value || '').trim().toLowerCase();
+    if (!v || v === '/sendlogs' || v === '/logs') {
+      $('inpLogCmd').value = '';
+      triggerSendActionLogs('cmd_sendlogs');
+    }
+  }
+});
+$('btnConsentWhat').onclick = () => {
+  $('telModalTitle').textContent = t('telWhat');
+  $('telJsonPre').textContent = NativeStudio.getTelemetrySample();
+  $('telModal').classList.add('show');
+};
+$('btnConsentSave').onclick = () => {
+  state.telemetryEnabled = $('chkConsentOptIn').checked;
+  state.telemetryPromptShown = true;
+  $('chkTelemetry').checked = state.telemetryEnabled;
+  persistSettings();
+  $('consentModal').classList.remove('show');
+  playSfx('save');
 };
 $('btnTelClose').onclick = () => $('telModal').classList.remove('show');
 $('btnTelCopy').onclick = () => NativeStudio.copyText($('telJsonPre').textContent);
@@ -749,11 +1128,17 @@ $('btnDupProject').onclick = () => {
   switchTab('projects');
 };
 $('btnDelProject').onclick = () => {
-  if (!state.current || !confirm('Delete ' + state.current.appName + '?')) return;
-  NativeStudio.deleteProject(state.current.id);
-  state.current = null;
-  reloadProjects();
-  switchTab('projects');
+  if (!state.current) return;
+  const target = state.current;
+  openConfirm(t('delPrj'), t('confirmDelPrj') + ' (' + target.appName + ')', t('delPrj'), () => {
+    NativeStudio.deleteProject(target.id);
+    recordAct('project_delete', true, 0, 'remaining=' + Math.max(0, state.projects.length - 1));
+    state.current = null;
+    reloadProjects(null, true);
+    switchTab('projects');
+    playSfx('save');
+    toast(t('prjDeleted'));
+  });
 };
 
 // Boot
@@ -764,12 +1149,19 @@ $('btnDelProject').onclick = () => {
     if (info.settings) {
       state.lang = info.settings.lang || 'ru';
       state.theme = info.settings.theme || 'dark';
+      state.soundEnabled = info.settings.soundEnabled !== false;
       state.telemetryEnabled = !!info.settings.telemetryEnabled;
+      state.telemetryPromptShown = !!info.settings.telemetryPromptShown;
+      $('chkSound').checked = state.soundEnabled;
       $('chkTelemetry').checked = state.telemetryEnabled;
     }
   } catch (e) {}
   applyLangAndTheme();
   reloadProjects();
+  if (!state.telemetryPromptShown) {
+    $('chkConsentOptIn').checked = false;
+    setTimeout(() => $('consentModal').classList.add('show'), 250);
+  }
 })();
 </script>
 </body>

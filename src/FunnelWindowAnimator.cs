@@ -123,6 +123,7 @@ namespace ApkForge
         private bool _animating;
         private bool _wasMinimized;
         private bool _closing;
+        public event Action OpenCompleted;
 
         public FunnelWindowAnimator(Window win, FrameworkElement visualRoot)
         {
@@ -133,9 +134,9 @@ namespace ApkForge
 
         public void PlayOpen(int durationMs)
         {
-            if (ReduceMotion || _animating) { _win.Opacity = 1; return; }
+            if (ReduceMotion || _animating) { _win.Opacity = 1; if (OpenCompleted != null) OpenCompleted(); return; }
             _win.UpdateLayout();
-            RunFunnel(false, durationMs > 0 ? durationMs : 380, delegate { _win.Opacity = 1; });
+            RunFunnel(false, durationMs > 0 ? durationMs : 380, delegate { _win.Opacity = 1; if (OpenCompleted != null) OpenCompleted(); });
         }
 
         public void AnimateMinimize(int durationMs)
@@ -301,8 +302,13 @@ namespace ApkForge
                     CompositionTarget.Rendering -= tick;
                     sw.Stop();
                     _animating = false;
-                    if (onDone != null) onDone();
-                    overlay.Close();
+                    if (!minimize) _win.Opacity = 1;
+                    try { overlay.Close(); } catch { }
+                    if (onDone != null)
+                    {
+                        if (minimize) onDone();
+                        else _win.Dispatcher.BeginInvoke(new Action(onDone), System.Windows.Threading.DispatcherPriority.Loaded);
+                    }
                     return;
                 }
                 double t = minimize ? raw : (1.0 - EaseOutCubic(raw));

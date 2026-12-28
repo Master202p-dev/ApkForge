@@ -143,7 +143,12 @@ namespace ApkForge
         public void DeleteProject(string id)
         {
             string dir = GetProjectDir(id);
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            if (!Directory.Exists(dir)) return;
+            foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                try { File.SetAttributes(f, FileAttributes.Normal); } catch { }
+            }
+            Directory.Delete(dir, true);
         }
 
         public ProjectData DuplicateProject(ProjectData src)

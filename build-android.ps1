@@ -122,7 +122,7 @@ function Build-PureJavaApk {
     & $aapt2 compile --dir $resDir -o $resFlatZip
     if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed for $ProjectDir" }
 
-    # 2. Link resources + manifest + assets with aapt2
+    # 2. Link resources + manifest with aapt2 (NOTE: do NOT pass -A on Windows because aapt2.exe writes '\' separators into asset ZIP paths, breaking Android AssetManager!)
     $linkArgs = @(
         "link",
         "-I", $androidJar,
@@ -133,9 +133,6 @@ function Build-PureJavaApk {
         "-o", $unalignedApk,
         $resFlatZip
     )
-    if ($AssetsDir -and (Test-Path $AssetsDir)) {
-        $linkArgs += @("-A", $AssetsDir)
-    }
     if ($OverrideVersionName) {
         $linkArgs += @("--version-name", $OverrideVersionName)
     }
@@ -158,15 +155,40 @@ function Build-PureJavaApk {
     & java -cp $d8Jar com.android.tools.r8.D8 --release --min-api 24 --lib $androidJar --output $dexDir $classFiles
     if ($LASTEXITCODE -ne 0) { throw "d8 failed for $ProjectDir" }
 
-    # 5. Add classes.dex into APK ZIP using .NET ZipFile (keeping resources.arsc STORED!)
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # 5. Add classes.dex and all assets/* with strictly POSIX forward slashes '/'!
     $dexPath = Join-Path $dexDir "classes.dex"
     $zip = [System.IO.Compression.ZipFile]::Open($unalignedApk, [System.IO.Compression.ZipArchiveMode]::Update)
     try {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $dexPath, "classes.dex", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        if ($AssetsDir -and (Test-Path $AssetsDir)) {
+            $assetsFull = (Resolve-Path $AssetsDir).Path.TrimEnd('\', '/')
+            $assetFiles = Get-ChildItem -Path $assetsFull -File -Recurse | Sort-Object FullName
+            foreach ($af in $assetFiles) {
+                $rel = $af.FullName.Substring($assetsFull.Length).TrimStart('\', '/').Replace('\', '/')
+                $entryName = "assets/$rel"
+                $level = if ($rel -match '\.(apk|png|jpg|jpeg|webp|mp3|ogg|mp4)$') {
+                    [System.IO.Compression.CompressionLevel]::NoCompression
+                } else {
+                    [System.IO.Compression.CompressionLevel]::Optimal
+                }
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $af.FullName, $entryName, $level) | Out-Null
+            }
+        }
     }
     finally {
         $zip.Dispose()
+    }
+
+    # Verify ZERO backslashes exist in any ZIP entry name (prevents Android AssetManager FileNotFoundException!)
+    $verifyZip = [System.IO.Compression.ZipFile]::OpenRead($unalignedApk)
+    try {
+        $badPaths = $verifyZip.Entries | Where-Object { $_.FullName.Contains('\') }
+        if ($badPaths) {
+            throw "Backslash detected in APK entries: $(($badPaths | Select-Object -ExpandProperty FullName) -join ', ')"
+        }
+    }
+    finally {
+        $verifyZip.Dispose()
     }
 
     # 6. Align APK on 4-byte boundary (required by Android 11+ for resources.arsc!)

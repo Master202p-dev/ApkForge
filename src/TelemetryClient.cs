@@ -20,9 +20,15 @@ namespace ApkForge
         private const int MAX_EVENTS_PER_DAY = 20;
         private const int HTTP_TIMEOUT_MS = 4000;
         private const int MAX_PENDING_FILES = 15;
+        private const int MAX_ACTION_LOG_LINES = 60;
 
         private static readonly object _sync = new object();
         private static readonly HashSet<string> _sentFingerprints = new HashSet<string>();
+        private static readonly List<string> _actionLog = new List<string>();
+        private static readonly DateTime _sessionStartUtc = DateTime.UtcNow;
+        private static int _sessionActionCount;
+        private static int _sessionBuildCount;
+        private static Func<Dictionary<string, object>> _contextProvider;
         private static string _appName = "ApkForge";
         private static string _appVersion = "1.0";
         private static string _endpointUrl = DefaultEndpointUrl;
@@ -48,6 +54,11 @@ namespace ApkForge
             }
         }
 
+        public static string ActionLogPath
+        {
+            get { return Path.Combine(QueueDir, "action-log.jsonl"); }
+        }
+
         public static void Init(string appName, string appVersionXY, string endpointUrl, bool optIn, string installId, string lang, string queueDirOverride)
         {
             lock (_sync)
@@ -62,9 +73,17 @@ namespace ApkForge
                 _sentToday = 0;
                 _dayKey = "";
                 _sentFingerprints.Clear();
+                _actionLog.Clear();
             }
-            if (optIn) FlushPendingAsync();
-            else ClearPending();
+            if (optIn)
+            {
+                LoadActionLogFromDisk();
+                FlushPendingAsync();
+            }
+            else
+            {
+                ClearPending();
+            }
         }
 
         public static void SetLang(string lang)
@@ -72,25 +91,203 @@ namespace ApkForge
             lock (_sync) { _lang = lang == "en" ? "en" : "ru"; }
         }
 
+        public static void SetContextProvider(Func<Dictionary<string, object>> provider)
+        {
+            lock (_sync) { _contextProvider = provider; }
+        }
+
+        public static void IncrementSessionBuilds()
+        {
+            lock (_sync) { _sessionBuildCount++; }
+        }
+
+        public static string FormatSessionStats()
+        {
+            int sec = Math.Max(0, (int)(DateTime.UtcNow - _sessionStartUtc).TotalSeconds);
+            string dur = sec >= 60 ? ((sec / 60) + "m" + (sec % 60) + "s") : (sec + "s");
+            int acts, builds;
+            lock (_sync) { acts = _sessionActionCount; builds = _sessionBuildCount; }
+            return dur + " / " + acts + " acts / " + builds + " builds";
+        }
+
         public static void SetEnabled(bool optIn, out string newInstallId)
         {
             lock (_sync)
             {
                 _enabled = optIn;
-                if (!optIn) _installId = Guid.NewGuid().ToString("N");
+                if (!optIn)
+                {
+                    _installId = Guid.NewGuid().ToString("N");
+                    _actionLog.Clear();
+                }
                 newInstallId = _installId;
             }
             if (!optIn) ClearPending();
-            else FlushPendingAsync();
+            else
+            {
+                LoadActionLogFromDisk();
+                FlushPendingAsync();
+            }
+        }
+
+        /// <summary>
+        /// Records a scrubbed, anonymous action line (never stores filenames, URLs, or personal data).
+        /// Persists to telemetry/action-log.jsonl ONLY when Opt-In is enabled.
+        /// </summary>
+        public static void RecordAction(string action, bool ok, long durationMs, string detail)
+        {
+            string cleanAct = TelemetryScrubber.Clean(action ?? "action", 40);
+            string cleanDet = TelemetryScrubber.Clean(detail ?? "", 64);
+            string ts = DateTime.UtcNow.ToString("HH:mm:ss");
+            string line = ts + "Z | " + cleanAct + " | " + (ok ? "OK" : "FAIL") + " | " + Math.Max(0, durationMs) + "ms";
+            if (!string.IsNullOrEmpty(cleanDet)) line += " | " + cleanDet;
+
+            bool persist = false;
+            lock (_sync)
+            {
+                _sessionActionCount++;
+                _actionLog.Add(line);
+                if (_actionLog.Count > MAX_ACTION_LOG_LINES)
+                    _actionLog.RemoveRange(0, _actionLog.Count - MAX_ACTION_LOG_LINES);
+                persist = _enabled;
+            }
+            if (persist) SaveActionLogToDisk();
+        }
+
+        public static string[] GetActionLogSnapshot()
+        {
+            return GetRecentActionLog(MAX_ACTION_LOG_LINES);
+        }
+
+        public static string[] GetRecentActionLog(int maxLines)
+        {
+            lock (_sync)
+            {
+                if (_actionLog.Count == 0)
+                    return new string[] { DateTime.UtcNow.ToString("HH:mm:ss") + "Z | session_idle | OK | 0ms" };
+                int take = Math.Min(maxLines, _actionLog.Count);
+                int start = _actionLog.Count - take;
+                string[] res = new string[take];
+                _actionLog.CopyTo(start, res, 0, take);
+                return res;
+            }
+        }
+
+        /// <summary>Synchronous (<5ms) session summary enqueue on clean exit when Opt-In is ON.</summary>
+        public static void SaveSessionSummaryOnExit()
+        {
+            if (!IsEnabled) return;
+            int acts;
+            lock (_sync) { acts = _sessionActionCount; }
+            if (acts < 2) return;
+            RecordAction("app_close", true, 0, FormatSessionStats());
+            SavePending(BuildActionLogReportJson("session_summary"));
+        }
+
+        public static string BuildActionLogReportJson(string triggerAction)
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["app"] = _appName;
+            d["version"] = _appVersion;
+            d["event"] = "log";
+            d["ts_utc"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            d["install_id"] = _installId;
+            d["os_ver"] = Environment.OSVersion.Version.ToString();
+            d["arch"] = Environment.Is64BitOperatingSystem ? "x64" : "x86";
+            d["dotnet"] = Environment.Version.ToString();
+            d["lang"] = _lang;
+            d["action"] = TelemetryScrubber.Clean(string.IsNullOrEmpty(triggerAction) ? "send_logs" : triggerAction, 64);
+            d["duration_ms"] = 0;
+            d["ok"] = true;
+            d["mem_mb"] = (int)(Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024));
+            d["free_disk_gb"] = GetFreeDiskGb();
+            d["tools"] = CollectToolState("action_log");
+            d["action_log"] = GetActionLogSnapshot();
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            return js.Serialize(d);
+        }
+
+        public static bool SendActionLogNow(string triggerAction)
+        {
+            string json = BuildActionLogReportJson(triggerAction);
+            return TryPostJson(json);
+        }
+
+        public static void SendActionLogAsync(string triggerAction, Action<bool> onDone)
+        {
+            string json = BuildActionLogReportJson(triggerAction);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool ok = TryPostJson(json);
+                if (onDone != null) onDone(ok);
+            });
+        }
+
+        private static void LoadActionLogFromDisk()
+        {
+            try
+            {
+                string path = ActionLogPath;
+                if (!File.Exists(path)) return;
+                string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+                lock (_sync)
+                {
+                    int start = Math.Max(0, lines.Length - MAX_ACTION_LOG_LINES);
+                    for (int i = start; i < lines.Length; i++)
+                    {
+                        string cleaned = TelemetryScrubber.Clean(lines[i], 160).Trim();
+                        if (!string.IsNullOrEmpty(cleaned)) _actionLog.Add(cleaned);
+                    }
+                    if (_actionLog.Count > MAX_ACTION_LOG_LINES)
+                        _actionLog.RemoveRange(0, _actionLog.Count - MAX_ACTION_LOG_LINES);
+                }
+            }
+            catch { }
+        }
+
+        private static void SaveActionLogToDisk()
+        {
+            try
+            {
+                string[] snap;
+                lock (_sync)
+                {
+                    if (!_enabled) return;
+                    snap = _actionLog.ToArray();
+                }
+                Directory.CreateDirectory(QueueDir);
+                File.WriteAllLines(ActionLogPath, snap, new UTF8Encoding(false));
+            }
+            catch { }
         }
 
         public static Dictionary<string, object> CollectToolState(string mode)
         {
             Dictionary<string, object> tools = new Dictionary<string, object>();
             tools["platform"] = "windows";
+            tools["webview2"] = PreviewHostWindow.DetectWebView2Version();
             tools["runtime"] = "api24-34";
             tools["signing"] = "v1+v2";
-            if (!string.IsNullOrEmpty(mode)) tools["mode"] = TelemetryScrubber.Clean(mode, 16);
+            Func<Dictionary<string, object>> provider;
+            lock (_sync) { provider = _contextProvider; }
+            if (provider != null)
+            {
+                try
+                {
+                    Dictionary<string, object> extra = provider();
+                    if (extra != null)
+                    {
+                        foreach (KeyValuePair<string, object> kv in extra)
+                        {
+                            if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null)
+                                tools[kv.Key] = TelemetryScrubber.Clean(Convert.ToString(kv.Value), 48);
+                        }
+                    }
+                }
+                catch { }
+            }
+            if (!string.IsNullOrEmpty(mode)) tools["mode"] = TelemetryScrubber.Clean(mode, 24);
+            tools["session"] = FormatSessionStats();
             return tools;
         }
 
@@ -104,7 +301,7 @@ namespace ApkForge
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["app"] = _appName;
             d["version"] = _appVersion;
-            d["event"] = eventType; // "crash" | "error" | "op" | "start"
+            d["event"] = eventType; // "crash" | "error" | "op" | "start" | "log"
             d["ts_utc"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             d["install_id"] = _installId;
             d["os_ver"] = Environment.OSVersion.Version.ToString();
@@ -117,6 +314,10 @@ namespace ApkForge
             d["mem_mb"] = (int)(Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024));
             d["free_disk_gb"] = GetFreeDiskGb();
             if (tools != null) d["tools"] = tools;
+            if (eventType == "op" || eventType == "error" || eventType == "crash")
+            {
+                d["action_log"] = GetRecentActionLog(15);
+            }
 
             if (ex != null)
             {
@@ -254,6 +455,10 @@ namespace ApkForge
                 for (int i = 0; i < files.Length; i++)
                 {
                     try { File.Delete(files[i]); } catch { }
+                }
+                if (File.Exists(ActionLogPath))
+                {
+                    try { File.Delete(ActionLogPath); } catch { }
                 }
             }
             catch { }

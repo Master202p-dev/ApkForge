@@ -78,11 +78,17 @@ public final class ApkBuilderCore {
         );
         entries.put("AndroidManifest.xml", patchedManifest);
 
-        // 3. Replace mipmap icons if provided
+        // 3. Replace mipmap icons (matching compiled -v4 paths like res/mipmap-xxxhdpi-v4/ic_launcher.png!)
         if (spec.mipmapIcons != null) {
             for (Map.Entry<String, byte[]> ic : spec.mipmapIcons.entrySet()) {
-                if (ic.getValue() != null && ic.getValue().length > 0) {
-                    entries.put(ic.getKey(), ic.getValue());
+                if (ic.getValue() == null || ic.getValue().length == 0) continue;
+                String targetKey = ic.getKey();
+                // Map "res/mipmap-mdpi/ic_launcher.png" -> existing "res/mipmap-mdpi-v4/ic_launcher.png" if present
+                String v4Key = targetKey.replace("/ic_launcher.png", "-v4/ic_launcher.png");
+                if (entries.containsKey(v4Key)) {
+                    entries.put(v4Key, ic.getValue());
+                } else {
+                    entries.put(targetKey, ic.getValue());
                 }
             }
         }
